@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Interactive Computer Networks Simulator for MAC Sublayer Protocols: CSMA/CD, CSMA/CA (802.11 DCF), and Basic Bitmap Protocol based on Tanenbaum and Dr. Vijay Ukani course materials.">
+  <title>MAC Sublayer Protocol Simulator | CSMA/CD, CSMA/CA & Bitmap</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="logo-area">
+        <h1>MAC Sublayer Protocol Simulator</h1>
+        <p>Interactive Visualization & Discrete-Time Simulation (Tanenbaum Ch. 4)</p>
+      </div>
+      <div class="badge-group">
+        <span class="badge badge-blue">IEEE 802.3 (CSMA/CD)</span>
+        <span class="badge badge-purple">IEEE 802.11 (CSMA/CA)</span>
+        <span class="badge badge-green">Collision-Free (Bitmap)</span>
+      </div>
+    </header>
+
+    <!-- Protocol Navigation Tabs -->
+    <nav class="tabs-nav" aria-label="Protocol Selection">
+      <button class="proto-tab active" data-protocol="csmacd" id="tabCsmaCd">
+        <span>⚡</span> CSMA/CD (Wired Ethernet)
+      </button>
+      <button class="proto-tab" data-protocol="csmaca" id="tabCsmaCa">
+        <span>📡</span> CSMA/CA (Wireless 802.11 DCF)
+      </button>
+      <button class="proto-tab" data-protocol="bitmap" id="tabBitmap">
+        <span>🔢</span> Basic Bitmap Protocol (Reservation)
+      </button>
+    </nav>
+
+    <!-- Global Simulation Playback Controls -->
+    <section class="control-bar">
+      <div class="playback-controls">
+        <button id="playPauseBtn" class="ctrl-btn btn-pause" title="Play / Pause Simulation">
+          <span id="playPauseIcon">⏸</span>
+          <span id="playPauseText">Pause</span>
+        </button>
+        <button id="stepBtn" class="ctrl-btn" title="Advance single time step">
+          <span>⏭</span> Step
+        </button>
+        <button id="resetBtn" class="ctrl-btn" title="Reset Simulation">
+          <span>🔄</span> Reset
+        </button>
+      </div>
+
+      <div class="slider-group">
+        <label for="speedSlider">Simulation Speed:</label>
+        <input type="range" id="speedSlider" min="0.25" max="3" step="0.25" value="1">
+        <span id="speedDisplay" style="font-weight: 600; color: #38bdf8; min-width: 35px;">1x</span>
+      </div>
+    </section>
+
+    <!-- Canvas Visualization Viewport -->
+    <main class="canvas-wrapper">
+      <canvas id="simCanvas"></canvas>
+    </main>
+
+    <!-- Live Performance Metrics Cards -->
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-title">Frames Delivered</div>
+        <div class="stat-val" id="statDelivered" style="color: #10b981;">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-title">Collisions Detected</div>
+        <div class="stat-val" id="statCollisions" style="color: #f43f5e;">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-title">Channel Efficiency / Mode</div>
+        <div class="stat-val" id="statEfficiency" style="color: #38bdf8;">0.0%</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-title">Current Medium State</div>
+        <div class="stat-val" id="statStatus">IDLE</div>
+      </div>
+    </section>
+
+    <!-- Interactive Actions & Node Injection Grid -->
+    <section class="interactive-panel">
+      <!-- Demonstration Presets -->
+      <div class="panel-section">
+        <div class="panel-title">
+          <span>🎯</span> Demonstration Scenarios & Presets
+        </div>
+        <div class="action-btn-group" id="scenarioActions">
+          <!-- Dynamically populated per protocol -->
+        </div>
+      </div>
+
+      <!-- Manual Node Injection -->
+      <div class="panel-section">
+        <div class="panel-title">
+          <span>📥</span> Manual Station Transmission Triggers
+        </div>
+        <div class="action-btn-group" id="nodeButtonsContainer">
+          <!-- Dynamically populated per protocol -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Real-time Event Logger & Algorithm Theory Reference -->
+    <section class="bottom-grid">
+      <!-- Live Terminal Event Log -->
+      <div class="log-panel">
+        <div class="log-header">
+          <span class="log-title">📋 Protocol Event Log (Real-Time Trace)</span>
+          <button id="clearLogBtn" class="log-clear-btn">Clear Log</button>
+        </div>
+        <div class="log-box" id="logContainer">
+          <!-- Log lines appear dynamically -->
+        </div>
+      </div>
+
+      <!-- Theory and Slide Deck Formula Reference -->
+      <div id="theoryNotesContainer">
+        <!-- Theory notes populated per protocol -->
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+      <p>Computer Networks Assignment • Department of Computer Science & Engineering • Dr. Vijay Ukani / Tanenbaum Reference</p>
+    </footer>
+  </div>
+
+  <!-- JavaScript Modules -->
+  <script src="js/engine.js"></script>
+  <script src="js/csma_cd.js"></script>
+  <script src="js/csma_ca.js"></script>
+  <script src="js/bitmap.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/ui-controller.js"></script>
+</body>
+</html>
