@@ -45,12 +45,6 @@
           <span id="playPauseIcon">⏸</span>
           <span id="playPauseText">Pause</span>
         </button>
-        <button id="stepBtn" class="ctrl-btn" title="Advance single time step">
-          <span>⏭</span> Step
-        </button>
-        <button id="resetBtn" class="ctrl-btn" title="Reset Simulation">
-          <span>🔄</span> Reset
-        </button>
       </div>
 
       <div class="slider-group">
@@ -75,10 +69,7 @@
         <div class="stat-title">Collisions Detected</div>
         <div class="stat-val" id="statCollisions" style="color: #f43f5e;">0</div>
       </div>
-      <div class="stat-card">
-        <div class="stat-title">Channel Efficiency / Mode</div>
-        <div class="stat-val" id="statEfficiency" style="color: #38bdf8;">0.0%</div>
-      </div>
+
       <div class="stat-card">
         <div class="stat-title">Current Medium State</div>
         <div class="stat-val" id="statStatus">IDLE</div>
@@ -108,24 +99,7 @@
       </div>
     </section>
 
-    <!-- Real-time Event Logger & Algorithm Theory Reference -->
-    <section class="bottom-grid">
-      <!-- Live Terminal Event Log -->
-      <div class="log-panel">
-        <div class="log-header">
-          <span class="log-title">📋 Protocol Event Log (Real-Time Trace)</span>
-          <button id="clearLogBtn" class="log-clear-btn">Clear Log</button>
-        </div>
-        <div class="log-box" id="logContainer">
-          <!-- Log lines appear dynamically -->
-        </div>
-      </div>
 
-      <!-- Theory and Slide Deck Formula Reference -->
-      <div id="theoryNotesContainer">
-        <!-- Theory notes populated per protocol -->
-      </div>
-    </section>
 
     <!-- Footer -->
     <footer class="app-footer">

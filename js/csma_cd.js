@@ -96,19 +96,14 @@ class CsmaCdSimulator {
     }
   }
 
-  // Force two or more nodes to attempt transmission simultaneously (Textbook Demo)
-  forceSimultaneousCollision(nodeId1 = 0, nodeId2 = 4) {
-    this.logger(`--> SCENARIO TRIGGERED: Forced simultaneous collision between ${this.nodes[nodeId1].name} and ${this.nodes[nodeId2].name}!`, 'warn');
-    this.injectPacket(nodeId1);
-    this.injectPacket(nodeId2);
-  }
+
 
   // Discrete time step (called by engine every deltaMs)
   step(deltaMs, simTime) {
     this.stats.totalSimulationTime += deltaMs;
 
     // 1. Advance all signal wavefronts traveling along the coaxial bus
-    this.propagateSignals(deltaMs);
+    this.propagateSignals(deltaMs, simTime);
 
     // 2. Clear old visual collision sparks
     this.collisionSpots = this.collisionSpots.filter(spot => (simTime - spot.timestamp) < 600);
@@ -132,7 +127,7 @@ class CsmaCdSimulator {
   }
 
   // Propagate electrical signals along the wire in both directions
-  propagateSignals(deltaMs) {
+  propagateSignals(deltaMs, simTime) {
     const dist = this.propSpeed * deltaMs;
 
     for (const signal of this.busSignals) {
@@ -166,12 +161,13 @@ class CsmaCdSimulator {
       return !(leftDone && rightDone);
     });
 
-    // Detect collision on the wire (where two different senders' waves overlap)
+    // Detect collision on the wire (only between actively transmitting signals)
     for (let i = 0; i < this.busSignals.length; i++) {
       for (let j = i + 1; j < this.busSignals.length; j++) {
         const s1 = this.busSignals[i];
         const s2 = this.busSignals[j];
-        if (s1.senderId !== s2.senderId) {
+        // Only detect collision if at least one signal is still actively transmitting
+        if (s1.senderId !== s2.senderId && (s1.active || s2.active)) {
           // Check spatial overlap
           const overlapLeft = Math.max(s1.leftX, s2.leftX);
           const overlapRight = Math.min(s1.rightX, s2.rightX);
@@ -180,7 +176,7 @@ class CsmaCdSimulator {
             // Record collision spark if not already recent at this area
             const exists = this.collisionSpots.some(c => Math.abs(c.x - collisionMid) < 30);
             if (!exists) {
-              this.collisionSpots.push({ x: collisionMid, timestamp: performance.now(), intensity: 1 });
+              this.collisionSpots.push({ x: collisionMid, timestamp: simTime, intensity: 1 });
             }
           }
         }

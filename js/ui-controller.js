@@ -9,53 +9,28 @@ document.addEventListener('DOMContentLoaded', () => {
   const playPauseBtn = document.getElementById('playPauseBtn');
   const playPauseIcon = document.getElementById('playPauseIcon');
   const playPauseText = document.getElementById('playPauseText');
-  const stepBtn = document.getElementById('stepBtn');
-  const resetBtn = document.getElementById('resetBtn');
+
   const speedSlider = document.getElementById('speedSlider');
   const speedDisplay = document.getElementById('speedDisplay');
-  const logContainer = document.getElementById('logContainer');
-  const clearLogBtn = document.getElementById('clearLogBtn');
+
 
   // Stats Elements
   const statDelivered = document.getElementById('statDelivered');
   const statCollisions = document.getElementById('statCollisions');
-  const statEfficiency = document.getElementById('statEfficiency');
+
   const statStatus = document.getElementById('statStatus');
 
   // Protocol control action containers
   const scenarioActionsContainer = document.getElementById('scenarioActions');
   const nodeButtonsContainer = document.getElementById('nodeButtonsContainer');
-  const theoryNotesContainer = document.getElementById('theoryNotesContainer');
+
 
   // Initialize Simulator Engine & Canvas Renderer
   const engine = new SimEngine();
   const renderer = new SimRenderer(canvas);
 
-  // Event logger utility
-  const logMessage = (msg, level = 'info') => {
-    if (!logContainer) return;
-    const timeSec = (engine.simTime / 1000).toFixed(2);
-    const entry = document.createElement('div');
-    entry.className = `log-entry log-${level}`;
-
-    const timeSpan = document.createElement('span');
-    timeSpan.className = 'log-time';
-    timeSpan.textContent = `[${timeSec}s]`;
-
-    const textSpan = document.createElement('span');
-    textSpan.className = 'log-text';
-    textSpan.textContent = ` ${msg}`;
-
-    entry.appendChild(timeSpan);
-    entry.appendChild(textSpan);
-    logContainer.appendChild(entry);
-    logContainer.scrollTop = logContainer.scrollHeight;
-
-    // Limit log entries to last 200 for smooth DOM performance
-    while (logContainer.children.length > 200) {
-      logContainer.removeChild(logContainer.firstChild);
-    }
-  };
+  // Logger (no-op, log panel removed)
+  const logMessage = () => {};
 
   // Instantiate Protocols
   const csmaCd = new CsmaCdSimulator(logMessage);
@@ -93,21 +68,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // Single Step Button
-  stepBtn.addEventListener('click', () => {
-    if (engine.isRunning) {
-      engine.pause();
-      playPauseText.textContent = 'Play';
-      playPauseIcon.textContent = '▶';
-    }
-    engine.step(50);
-  });
 
-  // Reset Button
-  resetBtn.addEventListener('click', () => {
-    engine.reset();
-    logMessage('System reset to initial state.', 'info');
-  });
 
   // Speed Slider
   speedSlider.addEventListener('input', (e) => {
@@ -116,10 +77,7 @@ document.addEventListener('DOMContentLoaded', () => {
     speedDisplay.textContent = `${val}x`;
   });
 
-  // Clear Logs
-  clearLogBtn.addEventListener('click', () => {
-    logContainer.innerHTML = '';
-  });
+
 
   // Tab Switching
   const tabs = document.querySelectorAll('.proto-tab');
@@ -151,24 +109,7 @@ document.addEventListener('DOMContentLoaded', () => {
     nodeButtonsContainer.innerHTML = '';
 
     if (proto === 'csmacd') {
-      // Scenario Presets
-      scenarioActionsContainer.innerHTML = `
-        <button id="btnForceCollision" class="action-btn btn-danger">
-          💥 Trigger Simultaneous Collision (A & E)
-        </button>
-        <button id="btnBurstyCd" class="action-btn btn-warning">
-          ⚡ Bursty Traffic (All Nodes Send)
-        </button>
-      `;
-
-      document.getElementById('btnForceCollision').addEventListener('click', () => {
-        csmaCd.forceSimultaneousCollision(0, 4);
-      });
-      document.getElementById('btnBurstyCd').addEventListener('click', () => {
-        for (let i = 0; i < csmaCd.nodes.length; i++) {
-          csmaCd.injectPacket(i);
-        }
-      });
+      // No scenario presets — manual send only
 
       // Node Trigger Buttons
       csmaCd.nodes.forEach((node, idx) => {
@@ -179,19 +120,7 @@ document.addEventListener('DOMContentLoaded', () => {
         nodeButtonsContainer.appendChild(btn);
       });
 
-      // Theory card
-      theoryNotesContainer.innerHTML = `
-        <div class="theory-card">
-          <h4>CSMA/CD Mechanism (IEEE 802.3 / Slides 16–25, 41–48)</h4>
-          <ul>
-            <li><strong>1-Persistent Sensing:</strong> Node listens to bus; transmits immediately when channel is sensed idle.</li>
-            <li><strong>Collision Detection (CD):</strong> Transceiver observes electrical signal mismatch on the cable during transmission.</li>
-            <li><strong>JAM Signal:</strong> Sends 32–48 bit noise burst to ensure all nodes abort current frames.</li>
-            <li><strong>Binary Exponential Backoff (BEB):</strong> After collision $m$, chooses $k \\in [0, 2^{\\min(m, 10)} - 1]$ slots of $2\\tau$.</li>
-            <li><strong>Efficiency Formula (Slide 47):</strong> $W = \\frac{1}{1 + \\frac{2BLe}{cF}}$.</li>
-          </ul>
-        </div>
-      `;
+
     } else if (proto === 'csmaca') {
       // CSMA/CA Scenarios
       scenarioActionsContainer.innerHTML = `
@@ -233,18 +162,7 @@ document.addEventListener('DOMContentLoaded', () => {
       nodeButtonsContainer.appendChild(btnA);
       nodeButtonsContainer.appendChild(btnC);
 
-      // Theory card
-      theoryNotesContainer.innerHTML = `
-        <div class="theory-card">
-          <h4>CSMA/CA Mechanism (IEEE 802.11 DCF / Slides 51–64)</h4>
-          <ul>
-            <li><strong>Hidden Terminal Problem (Slide 51-52):</strong> Nodes A & C cannot hear each other but both send to AP B.</li>
-            <li><strong>SIFS vs DIFS:</strong> High-priority control frames (RTS, CTS, ACK) wait short SIFS; regular data waits longer DIFS.</li>
-            <li><strong>Virtual Carrier Sense (NAV):</strong> CTS duration field reserves medium. Overhearing nodes set NAV timer to defer transmissions.</li>
-            <li><strong>Fairness Backoff Freeze (Slide 60-61):</strong> When channel becomes busy, backoff countdown pauses, resuming after DIFS when idle.</li>
-          </ul>
-        </div>
-      `;
+
     } else if (proto === 'bitmap') {
       // Bitmap Scenarios
       scenarioActionsContainer.innerHTML = `
@@ -276,18 +194,7 @@ document.addEventListener('DOMContentLoaded', () => {
         nodeButtonsContainer.appendChild(btn);
       });
 
-      // Theory card
-      theoryNotesContainer.innerHTML = `
-        <div class="theory-card">
-          <h4>Basic Bitmap Protocol (Collision-Free MAC / Slides 26–30)</h4>
-          <ul>
-            <li><strong>Phase 1 - Reservation:</strong> $N$ contention bit-slots. Station $i$ broadcasts $1$ if ready, $0$ otherwise.</li>
-            <li><strong>Phase 2 - Data Transmission:</strong> Stations that announced $1$ transmit in strict numeric order.</li>
-            <li><strong>Zero Data Collisions:</strong> Reservations eliminate collisions completely!</li>
-            <li><strong>Slide 29 Efficiency:</strong> Low load $\\eta = \\frac{d}{d + N}$ vs Heavy load $\\eta = \\frac{d}{d + 1}$.</li>
-          </ul>
-        </div>
-      `;
+
     }
   }
 
@@ -300,19 +207,16 @@ document.addEventListener('DOMContentLoaded', () => {
     if (proto.name === 'CSMA/CD') {
       statDelivered.textContent = m.totalSuccessful;
       statCollisions.textContent = m.totalCollisions;
-      statEfficiency.textContent = `${m.efficiencyPct}%`;
       statStatus.textContent = m.channelState;
       statStatus.className = `stat-val badge-${m.channelState.toLowerCase()}`;
     } else if (proto.name === 'CSMA/CA') {
       statDelivered.textContent = m.totalSuccessful;
       statCollisions.textContent = m.totalCollisions;
-      statEfficiency.textContent = m.rtsCtsMode;
       statStatus.textContent = `ACKs: ${m.ackSent} | NAV: ${m.navBlocks}`;
       statStatus.className = 'stat-val';
     } else if (proto.name === 'Basic Bitmap Protocol') {
       statDelivered.textContent = m.totalDelivered;
       statCollisions.textContent = `${m.collisions} (Guaranteed Zero)`;
-      statEfficiency.textContent = `${m.actualEfficiencyPct}%`;
       statStatus.textContent = `Phase: ${m.phase}`;
       statStatus.className = 'stat-val';
     }

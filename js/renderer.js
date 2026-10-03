@@ -74,11 +74,7 @@ class SimRenderer {
     ctx.fillStyle = '#64748b';
     ctx.fillRect(busStart - 12, busY - 14, 12, 28);
     ctx.fillRect(busEnd, busY - 14, 12, 28);
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = '10px Inter, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('50Ω Term', busStart - 25, busY + 4);
-    ctx.fillText('50Ω Term', busEnd + 25, busY + 4);
+
 
     // Cable core highlight
     ctx.lineWidth = 2;
@@ -200,10 +196,7 @@ class SimRenderer {
       ctx.font = '10px Inter, sans-serif';
       ctx.fillText(node.state, nodeX, nodeY + 4);
 
-      // Queue & Metrics
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = '10px monospace';
-      ctx.fillText(`Q: ${node.queue} | m: ${node.collisionCount}`, nodeX, nodeY + 22);
+
 
       // Backoff Countdown Badge if active
       if (node.state === 'BACKOFF') {
