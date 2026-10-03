@@ -59,6 +59,19 @@
       <canvas id="simCanvas"></canvas>
     </main>
 
+    <!-- Manual Node Send Buttons (directly below canvas) -->
+    <section class="panel-section">
+      <div class="panel-title">
+        <span>📥</span> Manual Station Transmission Triggers
+      </div>
+      <div class="action-btn-group" id="nodeButtonsContainer">
+        <!-- Dynamically populated per protocol -->
+      </div>
+      <div class="action-btn-group" id="scenarioActions" style="margin-top: 10px;">
+        <!-- Dynamically populated per protocol -->
+      </div>
+    </section>
+
     <!-- Live Performance Metrics Cards -->
     <section class="stats-grid">
       <div class="stat-card">
@@ -69,33 +82,9 @@
         <div class="stat-title">Collisions Detected</div>
         <div class="stat-val" id="statCollisions" style="color: #f43f5e;">0</div>
       </div>
-
       <div class="stat-card">
         <div class="stat-title">Current Medium State</div>
         <div class="stat-val" id="statStatus">IDLE</div>
-      </div>
-    </section>
-
-    <!-- Interactive Actions & Node Injection Grid -->
-    <section class="interactive-panel">
-      <!-- Demonstration Presets -->
-      <div class="panel-section">
-        <div class="panel-title">
-          <span>🎯</span> Demonstration Scenarios & Presets
-        </div>
-        <div class="action-btn-group" id="scenarioActions">
-          <!-- Dynamically populated per protocol -->
-        </div>
-      </div>
-
-      <!-- Manual Node Injection -->
-      <div class="panel-section">
-        <div class="panel-title">
-          <span>📥</span> Manual Station Transmission Triggers
-        </div>
-        <div class="action-btn-group" id="nodeButtonsContainer">
-          <!-- Dynamically populated per protocol -->
-        </div>
       </div>
     </section>
 

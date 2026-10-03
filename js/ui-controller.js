@@ -33,7 +33,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const logMessage = () => {};
 
   // Instantiate Protocols
-  const csmaCd = new CsmaCdSimulator(logMessage);
+  const csmaCd = new CsmaCdSimulator();
   const csmaCa = new CsmaCaSimulator(logMessage);
   const bitmap = new BitmapSimulator(logMessage);
 
