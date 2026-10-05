@@ -30,7 +30,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const renderer = new SimRenderer(canvas);
 
   // Logger (no-op, log panel removed)
-  const logMessage = () => {};
+  const logMessage = () => { };
 
   // Instantiate Protocols
   const csmaCd = new CsmaCdSimulator();
@@ -52,21 +52,23 @@ document.addEventListener('DOMContentLoaded', () => {
   engine.start();
 
   // Play / Pause Button Listener
-  playPauseBtn.addEventListener('click', () => {
-    if (engine.isRunning) {
-      engine.pause();
-      playPauseText.textContent = 'Play';
-      playPauseIcon.textContent = '▶';
-      playPauseBtn.classList.remove('btn-pause');
-      playPauseBtn.classList.add('btn-play');
-    } else {
-      engine.start();
-      playPauseText.textContent = 'Pause';
-      playPauseIcon.textContent = '⏸';
-      playPauseBtn.classList.remove('btn-play');
-      playPauseBtn.classList.add('btn-pause');
-    }
-  });
+  if (playPauseBtn) {
+    playPauseBtn.addEventListener('click', () => {
+      if (engine.isRunning) {
+        engine.pause();
+        if (playPauseText) playPauseText.textContent = 'Play';
+        if (playPauseIcon) playPauseIcon.textContent = '▶';
+        playPauseBtn.classList.remove('btn-pause');
+        playPauseBtn.classList.add('btn-play');
+      } else {
+        engine.start();
+        if (playPauseText) playPauseText.textContent = 'Pause';
+        if (playPauseIcon) playPauseIcon.textContent = '⏸';
+        playPauseBtn.classList.remove('btn-play');
+        playPauseBtn.classList.add('btn-pause');
+      }
+    });
+  }
 
 
 
@@ -164,37 +166,70 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
     } else if (proto === 'bitmap') {
-      // Bitmap Scenarios
       scenarioActionsContainer.innerHTML = `
-        <button id="btnSlidePreset" class="action-btn btn-primary">
-          📖 Load Slide 27 Pattern (S1, S3, S6)
+        <button id="btnStartContention" class="action-btn btn-primary">
+          ▶ Start Contention Period (4s)
         </button>
         <button id="btnFullLoadBitmap" class="action-btn btn-success">
           🚀 High Load (All 8 Stations Ready)
         </button>
       `;
 
-      document.getElementById('btnSlidePreset').addEventListener('click', () => {
-        bitmap.setSlidePreset();
+      document.getElementById('btnStartContention').addEventListener('click', () => {
+        if (bitmap.phase === 'IDLE') {
+          bitmap.startContention();
+        }
       });
+
       document.getElementById('btnFullLoadBitmap').addEventListener('click', () => {
         bitmap.setFullLoadPreset();
+        refreshBitmapStationButtons();
       });
 
-      // Station Toggles
-      bitmap.stations.forEach((st, idx) => {
-        const btn = document.createElement('button');
-        btn.className = `node-action-btn ${st.hasFrame ? 'active-st' : ''}`;
-        btn.textContent = `${st.name}: ${st.hasFrame ? 'Frame Queued [1]' : 'Idle [0]'}`;
-        btn.addEventListener('click', () => {
-          bitmap.toggleStationReady(idx);
+      function refreshBitmapStationButtons() {
+        nodeButtonsContainer.innerHTML = '';
+        bitmap.stations.forEach((st, idx) => {
+          const btn = document.createElement('button');
           btn.className = `node-action-btn ${st.hasFrame ? 'active-st' : ''}`;
           btn.textContent = `${st.name}: ${st.hasFrame ? 'Frame Queued [1]' : 'Idle [0]'}`;
+          btn.addEventListener('click', () => {
+            bitmap.toggleStationReady(idx);
+            btn.className = `node-action-btn ${st.hasFrame ? 'active-st' : ''}`;
+            btn.textContent = `${st.name}: ${st.hasFrame ? 'Frame Queued [1]' : 'Idle [0]'}`;
+          });
+          nodeButtonsContainer.appendChild(btn);
         });
-        nodeButtonsContainer.appendChild(btn);
-      });
+      }
+      refreshBitmapStationButtons();
 
-
+      // Update button states based on current phase
+      if (window._bitmapPhaseInterval) clearInterval(window._bitmapPhaseInterval);
+      window._bitmapPhaseInterval = setInterval(() => {
+        const btn = document.getElementById('btnStartContention');
+        if (!btn) { clearInterval(window._bitmapPhaseInterval); return; }
+        if (bitmap.phase === 'IDLE') {
+          btn.textContent = '▶ Start Contention Period (4s)';
+          btn.className = 'action-btn btn-primary';
+          btn.disabled = false;
+        } else if (bitmap.phase === 'RESERVATION') {
+          btn.textContent = `⏳ Contention: ${(bitmap.contentionTimer / 1000).toFixed(1)}s remaining`;
+          btn.className = 'action-btn btn-danger';
+          btn.disabled = true;
+        } else if (bitmap.phase === 'TRANSMISSION') {
+          btn.textContent = '📡 Transmitting...';
+          btn.className = 'action-btn btn-success';
+          btn.disabled = true;
+        }
+        // Refresh station button labels
+        const stBtns = nodeButtonsContainer.querySelectorAll('.node-action-btn');
+        stBtns.forEach((b, idx) => {
+          const st = bitmap.stations[idx];
+          if (st) {
+            b.className = `node-action-btn ${st.hasFrame ? 'active-st' : ''}`;
+            b.textContent = `${st.name}: ${st.hasFrame ? 'Frame Queued [1]' : 'Idle [0]'}`;
+          }
+        });
+      }, 200);
     }
   }
 
