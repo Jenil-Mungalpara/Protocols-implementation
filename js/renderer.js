@@ -448,21 +448,6 @@ class SimRenderer {
       ctx.font = '9px monospace';
       ctx.fillText(`TX: ${station.totalTransmitted}`, stX, stationY + 32);
 
-      // Packet flying animation during transmission phase
-      if (isTransmitting) {
-        ctx.fillStyle = '#10b981';
-        ctx.font = 'bold 11px Inter, sans-serif';
-        ctx.fillText('📡 SENDING FRAME...', stX, stationY + 70);
-
-        // Frame block on line
-        const frameW = 60;
-        const frameH = 20;
-        ctx.fillStyle = '#10b981';
-        ctx.fillRect(stX - frameW / 2, regY + slotHeight + 15, frameW, frameH);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 10px Inter, sans-serif';
-        ctx.fillText(`FRAME S${i}`, stX, regY + slotHeight + 29);
-      }
       ctx.restore();
     }
   }
