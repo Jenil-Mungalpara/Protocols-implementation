@@ -22,7 +22,6 @@
     <header class="app-header">
       <div class="logo-area">
         <h1>MAC Sublayer Protocol Simulator</h1>
-        <p>Interactive Visualization & Discrete-Time Simulation (Tanenbaum Ch. 4)</p>
       </div>
       <div class="badge-group">
         <span class="badge badge-blue">IEEE 802.3 (CSMA/CD)</span>
@@ -34,19 +33,24 @@
     <!-- Protocol Navigation Tabs -->
     <nav class="tabs-nav" aria-label="Protocol Selection">
       <button class="proto-tab active" data-protocol="csmacd" id="tabCsmaCd">
-        <span>⚡</span> CSMA/CD (Wired Ethernet)
+        CSMA/CD
       </button>
       <button class="proto-tab" data-protocol="csmaca" id="tabCsmaCa">
-        <span>📡</span> CSMA/CA (Wireless 802.11 DCF)
+        CSMA/CA
       </button>
       <button class="proto-tab" data-protocol="bitmap" id="tabBitmap">
-        <span>🔢</span> Basic Bitmap Protocol (Reservation)
+        Bitmap
       </button>
     </nav>
 
     <!-- Global Simulation Playback Controls -->
     <section class="control-bar">
-
+      <div class="playback-controls">
+        <button id="playPauseBtn" class="ctrl-btn btn-pause" title="Play / Pause Simulation">
+          <span id="playPauseIcon">⏸</span>
+          <span id="playPauseText">Pause</span>
+        </button>
+      </div>
 
       <div class="slider-group">
         <label for="speedSlider">Simulation Speed:</label>

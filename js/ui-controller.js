@@ -124,46 +124,51 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
     } else if (proto === 'csmaca') {
-      // CSMA/CA Scenarios
-      scenarioActionsContainer.innerHTML = `
-        <button id="btnHiddenNoRts" class="action-btn btn-danger">
-          ❌ Hidden Terminal Collision (RTS/CTS OFF)
-        </button>
-        <button id="btnHiddenWithRts" class="action-btn btn-success">
-          🛡️ Hidden Terminal Solved (RTS/CTS ON)
-        </button>
-        <button id="btnToggleRts" class="action-btn btn-outline">
-          ${csmaCa.rtsCtsEnabled ? 'Disable RTS/CTS' : 'Enable RTS/CTS'}
-        </button>
+      let caHtml = `<div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; max-width: 600px;">`;
+      
+      [0, 1, 2, 3, 4].forEach(idx => {
+          caHtml += `
+            <div style="display: flex; gap: 12px; align-items: center; background: var(--bg-page); padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border-color);">
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 700; color: var(--text-main); flex: 1;">
+                    <input type="checkbox" id="chkSendCa_${idx}" style="width: 18px; height: 18px; accent-color: #6366f1; cursor: pointer;">
+                    Transmit from S${idx + 1}
+                </label>
+                <span style="color: var(--text-muted); font-size: 14px; font-weight: 600;">to</span>
+                <select id="selRecvCa_${idx}" style="background: #ffffff; color: var(--text-main); padding: 6px; border-radius: 4px; border: 1px solid var(--border-color); font-size: 14px; font-weight: 600; outline: none; min-width: 80px;">
+                    ${[0, 1, 2, 3, 4].map(rIdx => rIdx !== idx ? `<option value="${rIdx}">S${rIdx + 1}</option>` : '').join('')}
+                </select>
+            </div>
+          `;
+      });
+
+      caHtml += `</div>
+        <div style="display: flex; gap: 12px; align-items: center;">
+            <button id="btnSendCustomCa" class="action-btn btn-primary" style="padding: 10px 24px; font-size: 1rem;">
+                ▶ SEND DATA
+            </button>
+            <button id="btnResetCa" class="action-btn btn-danger" style="margin-left: auto;">
+              Reset Simulation
+            </button>
+        </div>
       `;
+      
+      scenarioActionsContainer.innerHTML = caHtml;
 
-      document.getElementById('btnHiddenNoRts').addEventListener('click', () => {
-        csmaCa.triggerHiddenTerminalScenario(false);
-        renderProtocolControls('csmaca');
+      document.getElementById('btnSendCustomCa').addEventListener('click', () => {
+          [0, 1, 2, 3, 4].forEach(idx => {
+              const chk = document.getElementById(`chkSendCa_${idx}`);
+              if (chk && chk.checked) {
+                  const receiver = parseInt(document.getElementById(`selRecvCa_${idx}`).value);
+                  csmaCa.injectPacket(idx, receiver);
+                  // Uncheck after sending to avoid accidental double sends?
+                  chk.checked = false;
+              }
+          });
       });
-      document.getElementById('btnHiddenWithRts').addEventListener('click', () => {
-        csmaCa.triggerHiddenTerminalScenario(true);
-        renderProtocolControls('csmaca');
+
+      document.getElementById('btnResetCa').addEventListener('click', () => {
+        csmaCa.reset();
       });
-      document.getElementById('btnToggleRts').addEventListener('click', () => {
-        csmaCa.toggleRtsCts();
-        renderProtocolControls('csmaca');
-      });
-
-      // Node Trigger Buttons
-      const btnA = document.createElement('button');
-      btnA.className = 'node-action-btn';
-      btnA.textContent = '+ Send Frame from Node A';
-      btnA.addEventListener('click', () => csmaCa.injectPacket(0));
-
-      const btnC = document.createElement('button');
-      btnC.className = 'node-action-btn';
-      btnC.textContent = '+ Send Frame from Node C (Hidden)';
-      btnC.addEventListener('click', () => csmaCa.injectPacket(2));
-
-      nodeButtonsContainer.appendChild(btnA);
-      nodeButtonsContainer.appendChild(btnC);
-
 
     } else if (proto === 'bitmap') {
       scenarioActionsContainer.innerHTML = `
@@ -247,7 +252,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if (proto.name === 'CSMA/CA') {
       statDelivered.textContent = m.totalSuccessful;
       statCollisions.textContent = m.totalCollisions;
-      statStatus.textContent = `ACKs: ${m.ackSent} | NAV: ${m.navBlocks}`;
+      statStatus.textContent = `${m.channelState} (${m.activePhase || 'FREE'})`;
       statStatus.className = 'stat-val';
     } else if (proto.name === 'Basic Bitmap Protocol') {
       statDelivered.textContent = m.totalDelivered;

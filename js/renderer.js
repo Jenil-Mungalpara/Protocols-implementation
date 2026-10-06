@@ -32,14 +32,18 @@ class SimRenderer {
   render(engine) {
     if (!engine || !engine.activeProtocol) return;
 
-    this.ctx.clearRect(0, 0, this.width, this.height);
-
     const protoName = engine.activeProtocol.name;
     if (protoName === 'CSMA/CD') {
+      this.ctx.fillStyle = '#090d16';
+      this.ctx.fillRect(0, 0, this.width, this.height);
       this.renderCsmaCd(engine.activeProtocol, engine.simTime);
     } else if (protoName === 'CSMA/CA') {
+      this.ctx.fillStyle = '#f8fafc';
+      this.ctx.fillRect(0, 0, this.width, this.height);
       this.renderCsmaCa(engine.activeProtocol, engine.simTime);
     } else if (protoName === 'Basic Bitmap Protocol') {
+      this.ctx.fillStyle = '#090d16';
+      this.ctx.fillRect(0, 0, this.width, this.height);
       this.renderBitmap(engine.activeProtocol, engine.simTime);
     }
 
@@ -209,129 +213,195 @@ class SimRenderer {
   }
 
   // ========================================================
-  // 2. CSMA/CA RENDERER (Radii, Hidden Terminal, NAV, RTS/CTS)
+  // 2. CSMA/CA RENDERER (Clean Slide 3 Textbook Diagram)
+  // sender, receiver, other stations timeline with DIFS, DATA, SIFS, ACK
   // ========================================================
   renderCsmaCa(sim, simTime) {
     const ctx = this.ctx;
-    const centerY = 200;
+    const width = this.width;
+    const leftMargin = 140;
+    const rightMargin = 50;
+    const axisWidth = width - leftMargin - rightMargin;
 
-    // Draw Radio Transmission Coverage Circles (Dotted)
-    for (const node of sim.nodes) {
-      ctx.save();
-      ctx.strokeStyle = node.role === 'RECEIVER' ? 'rgba(16, 185, 129, 0.35)' : 'rgba(56, 189, 248, 0.25)';
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([6, 6]);
-      ctx.beginPath();
-      ctx.arc(node.x, centerY, node.range, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // Range text
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.4)';
-      ctx.font = '10px Inter, sans-serif';
-      ctx.fillText(`${node.shortName} Range`, node.x - 25, centerY + node.range - 10);
-      ctx.restore();
-    }
-
-    // Highlight Hidden Terminal Barrier between A and C
+    // Slide Header Title
     ctx.save();
-    ctx.strokeStyle = 'rgba(239, 68, 68, 0.4)';
-    ctx.lineWidth = 1;
-    ctx.setLineDash([4, 4]);
-    ctx.beginPath();
-    ctx.moveTo(sim.nodes[0].x + 40, centerY - 80);
-    ctx.lineTo(sim.nodes[2].x - 40, centerY - 80);
-    ctx.stroke();
-    ctx.fillStyle = '#f87171';
-    ctx.font = '11px Inter, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('❌ Out of Hearing Range (Hidden Terminals)', (sim.nodes[0].x + sim.nodes[2].x) / 2, centerY - 90);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 15px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText('802.11 - CSMA/CA Dynamic Simulator', 30, 32);
+
+    ctx.font = '13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillStyle = '#475569';
+    ctx.fillText('Select any sender and receiver', 30, 52);
+
+    // Medium state status text
+    const medState = sim.medium.state;
+    let statusText = 'Medium: Idle';
+    let statusCol = '#059669';
+    if (medState === 'BUSY_DATA') { statusText = 'Medium: Busy (DATA)'; statusCol = '#2563eb'; }
+    else if (medState === 'SIFS') { statusText = 'Medium: SIFS Gap'; statusCol = '#d97706'; }
+    else if (medState === 'BUSY_ACK') { statusText = 'Medium: Busy (ACK)'; statusCol = '#059669'; }
+
+    ctx.font = 'bold 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillStyle = statusCol;
+    ctx.textAlign = 'right';
+    ctx.fillText(statusText, width - rightMargin, 35);
+    ctx.textAlign = 'left';
     ctx.restore();
 
-    // Draw active animated wireless radio ripples
-    for (const wave of sim.radioWaves) {
-      ctx.save();
-      ctx.strokeStyle = wave.color;
-      ctx.shadowColor = wave.color;
-      ctx.shadowBlur = 10;
-      ctx.lineWidth = 2.5;
-      ctx.globalAlpha = Math.max(0.15, 1 - (wave.radius / wave.maxRadius));
+    const startX = leftMargin + 20;
+    const difsW = 70;
+    const dataW = 150;
+    const sifsW = 45;
+    const ackW = 45;
+
+    const dataStartX = startX + difsW;
+    const dataEndX = dataStartX + dataW;
+    const sifsEndX = dataEndX + sifsW;
+    const ackEndX = sifsEndX + ackW;
+
+    const rows = sim.stations.map((st, i) => ({
+      id: i, label: st.name, st: st, y: 90 + (i * 65)
+    }));
+
+    ctx.save();
+
+    rows.forEach(r => {
+      // Timeline Axis
+      ctx.fillStyle = '#1e293b';
+      ctx.font = '13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(r.label, leftMargin - 20, r.y + 4);
+      ctx.textAlign = 'left';
+
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.arc(wave.x, centerY, wave.radius, 0, Math.PI * 2);
+      ctx.moveTo(leftMargin, r.y);
+      ctx.lineTo(leftMargin + axisWidth, r.y);
       ctx.stroke();
 
-      // Packet label traveling with wavefront
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = wave.color;
-      ctx.font = 'bold 11px Inter, sans-serif';
-      ctx.fillText(wave.type, wave.x, centerY - wave.radius - 4);
-      ctx.restore();
-    }
-
-    // Draw Nodes
-    for (const node of sim.nodes) {
-      const nodeX = node.x;
-      const nodeY = centerY;
-
-      ctx.save();
-      let ringColor = node.color;
-      if (node.isFrozen) ringColor = '#a855f7';
-      else if (node.navTimer > 0) ringColor = '#ec4899';
-      else if (node.state === 'SUCCESS') ringColor = '#10b981';
-
-      // Outer glow ring
-      ctx.shadowColor = ringColor;
-      ctx.shadowBlur = node.state !== 'IDLE' ? 16 : 4;
-      ctx.fillStyle = '#0f172a';
-      ctx.strokeStyle = ringColor;
-      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(nodeX, nodeY, 36, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(leftMargin + axisWidth - 8, r.y - 4);
+      ctx.lineTo(leftMargin + axisWidth, r.y);
+      ctx.lineTo(leftMargin + axisWidth - 8, r.y + 4);
       ctx.stroke();
 
-      // Icon / Name
-      ctx.shadowBlur = 0;
-      ctx.fillStyle = '#f8fafc';
-      ctx.font = 'bold 14px Inter, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(node.shortName, nodeX, nodeY + 5);
+      const st = r.st;
+      const oY = r.y;
 
-      // Node Name Below
-      ctx.fillStyle = '#cbd5e1';
-      ctx.font = 'bold 11px Inter, sans-serif';
-      ctx.fillText(node.name, nodeX, nodeY + 55);
+      // 1. SENDER LOGIC (DIFS + DATA)
+      if (st.state === 'DIFS_WAIT' || st.state === 'TRANSMITTING' || st.state === 'WAIT_ACK' || (st.state === 'SUCCESS' && st.targetId !== null)) {
+        this.drawDimensionArrow(ctx, startX, dataStartX, oY - 18, 'DIFS');
+        
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(startX, oY - 26); ctx.lineTo(startX, oY + 8);
+        ctx.moveTo(dataStartX, oY - 26); ctx.lineTo(dataStartX, oY + 8);
+        ctx.stroke();
 
-      // State Badge Below
-      ctx.fillStyle = ringColor;
-      ctx.font = '10px Inter, sans-serif';
-      ctx.fillText(node.state, nodeX, nodeY + 70);
+        if (st.state === 'TRANSMITTING' || st.state === 'WAIT_ACK' || st.state === 'SUCCESS') {
+          ctx.fillStyle = '#e0e7ff';
+          ctx.strokeStyle = '#3730a3';
+          ctx.lineWidth = 1.2;
+          ctx.fillRect(dataStartX, oY - 28, dataW, 28);
+          ctx.strokeRect(dataStartX, oY - 28, dataW, 28);
 
-      // NAV Bar Countdown (Virtual Carrier Sensing)
-      if (node.navTimer > 0) {
-        ctx.fillStyle = '#ec4899';
-        ctx.font = 'bold 11px monospace';
-        ctx.fillText(`NAV: ${Math.ceil(node.navTimer)}ms DEFERRED`, nodeX, nodeY - 48);
-
-        // Progress bar
-        ctx.fillStyle = 'rgba(236, 72, 153, 0.2)';
-        ctx.fillRect(nodeX - 45, nodeY - 42, 90, 6);
-        ctx.fillStyle = '#ec4899';
-        ctx.fillRect(nodeX - 45, nodeY - 42, (node.navTimer / 1500) * 90, 6);
-      } else if (node.isFrozen) {
-        ctx.fillStyle = '#a855f7';
-        ctx.font = 'bold 10px monospace';
-        ctx.fillText(`⏸ BACKOFF FROZEN`, nodeX, nodeY - 48);
-      } else if (node.state === 'BACKOFF') {
-        ctx.fillStyle = '#eab308';
-        ctx.font = 'bold 11px monospace';
-        ctx.fillText(`CW=${node.cw} | Slots: ${node.backoffSlots}`, nodeX, nodeY - 48);
-      } else if (node.state === 'WAIT_DIFS') {
-        ctx.fillStyle = '#38bdf8';
-        ctx.font = '10px monospace';
-        ctx.fillText(`DIFS: ${Math.ceil(node.difsTimer)}ms`, nodeX, nodeY - 48);
+          ctx.fillStyle = '#1e1b4b';
+          ctx.font = '12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`DATA to S${st.targetId + 1}`, dataStartX + dataW / 2, oY - 10);
+          ctx.textAlign = 'left';
+        }
       }
-      ctx.restore();
-    }
+
+      // 2. RECEIVER LOGIC (SIFS + ACK)
+      const isTarget = sim.medium.currentSender !== null && sim.stations[sim.medium.currentSender].targetId === st.id;
+      if (st.state === 'SIFS_WAIT' || st.state === 'SEND_ACK' || isTarget) {
+        if (medState === 'SIFS' || medState === 'BUSY_ACK') {
+           this.drawDimensionArrow(ctx, dataEndX, sifsEndX, oY - 18, 'SIFS');
+        }
+        
+        if (st.state === 'SEND_ACK' || (st.state === 'IDLE' && medState === 'IDLE' && isTarget)) {
+          ctx.fillStyle = '#2563eb';
+          ctx.strokeStyle = '#1d4ed8';
+          ctx.lineWidth = 1.2;
+          ctx.fillRect(sifsEndX, oY - 28, ackW, 28);
+          ctx.strokeRect(sifsEndX, oY - 28, ackW, 28);
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('ACK', sifsEndX + ackW / 2, oY - 10);
+          ctx.textAlign = 'left';
+        }
+      }
+
+      // 3. OTHER STATION LOGIC (WAITING, BACKOFF, DIFS)
+      if (st.state === 'WAITING_MEDIUM' || st.state === 'BACKOFF' || (st.state === 'IDLE' && medState !== 'IDLE' && !isTarget && st.targetId === null)) {
+        if (medState !== 'IDLE') {
+          this.drawDimensionArrow(ctx, dataStartX, ackEndX, oY + 18, 'waiting time');
+        }
+        
+        const otherDifsEnd = ackEndX + difsW;
+        if (st.state === 'BACKOFF' || (st.state === 'WAITING_MEDIUM' && medState === 'IDLE')) {
+          this.drawDimensionArrow(ctx, ackEndX, otherDifsEnd, oY - 18, 'DIFS');
+        }
+
+        if (st.state === 'BACKOFF') {
+          const contentionW = 20 * Math.max(1, st.elapsedSlots + st.backoffSlots);
+          ctx.fillStyle = '#fb7185';
+          ctx.strokeStyle = '#e11d48';
+          ctx.lineWidth = 1;
+          ctx.fillRect(otherDifsEnd, oY - 26, contentionW, 26);
+          ctx.strokeRect(otherDifsEnd, oY - 26, contentionW, 26);
+
+          ctx.fillStyle = '#1e293b';
+          ctx.font = '11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+          ctx.textAlign = 'right';
+          ctx.fillText('contention', otherDifsEnd + contentionW / 2 + 8, oY + 28);
+          ctx.textAlign = 'left';
+        }
+      }
+    });
+
+    ctx.restore();
+  }
+
+  // Helper to draw clean double-headed dimension arrows with label (like textbook slides)
+  drawDimensionArrow(ctx, x1, x2, y, label) {
+    if (x2 <= x1) return;
+    ctx.save();
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 1;
+
+    // Line
+    ctx.beginPath();
+    ctx.moveTo(x1, y);
+    ctx.lineTo(x2, y);
+    ctx.stroke();
+
+    // Left arrowhead
+    ctx.beginPath();
+    ctx.moveTo(x1 + 5, y - 3);
+    ctx.lineTo(x1, y);
+    ctx.lineTo(x1 + 5, y + 3);
+    ctx.stroke();
+
+    // Right arrowhead
+    ctx.beginPath();
+    ctx.moveTo(x2 - 5, y - 3);
+    ctx.lineTo(x2, y);
+    ctx.lineTo(x2 - 5, y + 3);
+    ctx.stroke();
+
+    // Label centered
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, (x1 + x2) / 2, y - 4);
+    ctx.textAlign = 'left';
+    ctx.restore();
   }
 
   // ========================================================
