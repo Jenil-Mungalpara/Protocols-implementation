@@ -6,297 +6,70 @@
 
 class CsmaCaSimulator {
   constructor(logger) {
-    this.name = 'CSMA/CA';
-    this.logger = logger || console.log;
-
-    this.slotTime = 500;     // 1 slot = 500ms
-    this.difsTime = 1500;    // DIFS = 3 slots
-    this.sifsTime = 1000;    // SIFS = 2 slots (made it longer for observability)
-    this.rtsDuration = 2000; // RTS frame duration
-    this.ctsDuration = 2000; // CTS frame duration
-    this.dataDuration = 4000;// DATA frame duration
-    this.ackDuration = 2000; // ACK duration
-
-    this.stations = [];
-    this.medium = {
-      state: 'IDLE',
-      transmitters: [],
-      timer: 0,
-      currentSender: null
-    };
-
-    this.stats = {
-      totalGenerated: 0,
-      totalSuccessful: 0,
-      totalCollisions: 0,
-      ackSent: 0
-    };
-
+    this.name = 'CSMA/CA'; this.logger = logger || console.log;
+    this.slotTime = 500; this.difsTime = 1500; this.sifsTime = 1000;
+    this.rtsDuration = 2000; this.ctsDuration = 2000; this.dataDuration = 4000; this.ackDuration = 2000;
     this.init();
   }
-
   init() {
-    this.stations = Array.from({ length: 3 }, (_, i) => ({
-      id: i,
-      name: `Node ${i + 1}`,
-      state: 'IDLE',
-      hasPacket: false,
-      targetId: null,
-      backoffSlots: 0,
-      elapsedSlots: 0,
-      difsTimer: 0,
-      slotTimer: 0,
-      txTimer: 0
-    }));
-
-    this.medium = {
-      state: 'IDLE',
-      transmitters: [],
-      timer: 0,
-      currentSender: null
-    };
-
-    this.resetStats();
+    this.stations = Array.from({ length: 3 }, (_, i) => ({ id: i, name: `Node ${i + 1}`, state: 'IDLE', hasPacket: false, targetId: null, backoffSlots: 0, elapsedSlots: 0, difsTimer: 0, slotTimer: 0, txTimer: 0 }));
+    this.medium = { state: 'IDLE', transmitters: [], timer: 0, currentSender: null };
+    this.stats = { totalGenerated: 0, totalSuccessful: 0, totalCollisions: 0, ackSent: 0 };
   }
-
-  reset() {
-    this.init();
-    this.logger('CSMA/CA reset to initial state.', 'info');
-  }
-
-  resetStats() {
-    this.stats = {
-      totalGenerated: 0,
-      totalSuccessful: 0,
-      totalCollisions: 0,
-      ackSent: 0
-    };
-  }
-
-  // Trigger packet arrival
-  injectPacket(senderId, receiverId, customBackoff = null) {
-    const st = this.stations[senderId];
-    if (!st || st.state !== 'IDLE' && st.state !== 'SUCCESS') return; // Basic restriction
-
-    st.hasPacket = true;
-    st.targetId = receiverId;
-    this.stats.totalGenerated += 1;
-
-    const isBusy = (this.medium.state !== 'IDLE');
-
-    if (!isBusy && st.state === 'IDLE') {
-      st.state = 'DIFS_WAIT';
-      st.difsTimer = this.difsTime;
-      st.backoffSlots = 0;
-      st.elapsedSlots = 0;
+  reset() { this.init(); this.logger('CSMA/CA reset', 'info'); }
+  injectPacket(sId, rId, cBackoff = null) {
+    const st = this.stations[sId];
+    if (!st || (st.state !== 'IDLE' && st.state !== 'SUCCESS')) return;
+    st.hasPacket = true; st.targetId = rId; this.stats.totalGenerated++;
+    if (this.medium.state === 'IDLE' && st.state === 'IDLE') {
+      st.state = 'DIFS_WAIT'; st.difsTimer = this.difsTime; st.backoffSlots = 0; st.elapsedSlots = 0;
     } else {
-      st.backoffSlots = customBackoff !== null ? customBackoff : (Math.floor(Math.random() * 4) + 2);
-      st.elapsedSlots = 0;
-      st.slotTimer = 0;
-      st.state = 'WAITING_MEDIUM';
+      st.backoffSlots = cBackoff !== null ? cBackoff : Math.floor(Math.random() * 4) + 2;
+      st.elapsedSlots = 0; st.slotTimer = 0; st.state = 'WAITING_MEDIUM';
     }
   }
-
-  runSlideDemo() {
-    this.init();
-  }
-
-  step(deltaMs, simTime) {
-    const isMediumBusy = (this.medium.state !== 'IDLE');
-
-    // 1. Advance Medium & Receiver
-    if (this.medium.state === 'BUSY_RTS') {
-      this.medium.timer -= deltaMs;
-      if (this.medium.timer <= 0) {
-        this.medium.state = 'SIFS_CTS';
-        this.medium.timer = this.sifsTime;
-        const currentSender = this.stations[this.medium.currentSender];
-        if (currentSender && currentSender.targetId !== null) {
-            this.stations[currentSender.targetId].state = 'WAIT_SIFS_CTS';
-        }
-      }
-    } else if (this.medium.state === 'SIFS_CTS') {
-      this.medium.timer -= deltaMs;
-      if (this.medium.timer <= 0) {
-        this.medium.state = 'BUSY_CTS';
-        this.medium.timer = this.ctsDuration;
-        const currentSender = this.stations[this.medium.currentSender];
-        if (currentSender && currentSender.targetId !== null) {
-            this.stations[currentSender.targetId].state = 'SEND_CTS';
-        }
-      }
-    } else if (this.medium.state === 'BUSY_CTS') {
-      this.medium.timer -= deltaMs;
-      if (this.medium.timer <= 0) {
-        this.medium.state = 'SIFS_DATA';
-        this.medium.timer = this.sifsTime;
-        const currentSender = this.stations[this.medium.currentSender];
-        if (currentSender && currentSender.targetId !== null) {
-            currentSender.state = 'WAIT_SIFS_DATA';
-            this.stations[currentSender.targetId].state = 'IDLE'; // receiver goes idle waiting for data
-        }
-      }
-    } else if (this.medium.state === 'SIFS_DATA') {
-      this.medium.timer -= deltaMs;
-      if (this.medium.timer <= 0) {
-        this.medium.state = 'BUSY_DATA';
-        this.medium.timer = this.dataDuration;
-        const currentSender = this.stations[this.medium.currentSender];
-        if (currentSender) {
-            currentSender.state = 'TRANSMITTING_DATA';
-        }
-      }
-    } else if (this.medium.state === 'BUSY_DATA') {
-      this.medium.timer -= deltaMs;
-      if (this.medium.timer <= 0) {
-        this.medium.state = 'SIFS_ACK';
-        this.medium.timer = this.sifsTime;
-        const currentSender = this.stations[this.medium.currentSender];
-        if (currentSender && currentSender.targetId !== null) {
-            this.stations[currentSender.targetId].state = 'WAIT_SIFS_ACK';
-        }
-      }
-    } else if (this.medium.state === 'SIFS_ACK') {
-      this.medium.timer -= deltaMs;
-      if (this.medium.timer <= 0) {
-        this.medium.state = 'BUSY_ACK';
-        this.medium.timer = this.ackDuration;
-        const currentSender = this.stations[this.medium.currentSender];
-        if (currentSender && currentSender.targetId !== null) {
-            this.stations[currentSender.targetId].state = 'SEND_ACK';
-            this.stats.ackSent += 1;
-        }
-      }
-    } else if (this.medium.state === 'BUSY_ACK') {
-      this.medium.timer -= deltaMs;
-      if (this.medium.timer <= 0) {
-        this.medium.state = 'IDLE';
-        
-        const currentSender = this.stations[this.medium.currentSender];
-        if (currentSender && currentSender.targetId !== null) {
-            this.stations[currentSender.targetId].state = 'IDLE';
-        }
-
-        if (currentSender) {
-            currentSender.state = 'SUCCESS';
-            currentSender.txTimer = 400;
-            currentSender.hasPacket = false;
-            this.stats.totalSuccessful += 1;
-        }
-        this.medium.currentSender = null;
-      }
-    } else if (this.medium.state === 'BUSY_COLLISION') {
-      this.medium.timer -= deltaMs;
-      if (this.medium.timer <= 0) {
-        this.medium.state = 'IDLE';
-        for (const st of this.stations) {
-          if (st.state === 'TRANSMITTING_RTS') {
-            st.backoffSlots = Math.floor(Math.random() * 8) + 2;
-            st.elapsedSlots = 0;
-            st.slotTimer = 0;
-            st.state = 'WAITING_MEDIUM';
-          }
+  runSlideDemo() { this.init(); }
+  step(dMs, simTime) {
+    const m = this.medium, s = this.stations;
+    if (m.state.startsWith('BUSY_') || m.state.startsWith('SIFS_')) {
+      m.timer -= dMs;
+      if (m.timer <= 0) {
+        const cS = s[m.currentSender], tS = cS && cS.targetId !== null ? s[cS.targetId] : null;
+        if (m.state === 'BUSY_RTS') { m.state = 'SIFS_CTS'; m.timer = this.sifsTime; if (tS) tS.state = 'WAIT_SIFS_CTS'; }
+        else if (m.state === 'SIFS_CTS') { m.state = 'BUSY_CTS'; m.timer = this.ctsDuration; if (tS) tS.state = 'SEND_CTS'; }
+        else if (m.state === 'BUSY_CTS') { m.state = 'SIFS_DATA'; m.timer = this.sifsTime; if (tS) { cS.state = 'WAIT_SIFS_DATA'; tS.state = 'IDLE'; } }
+        else if (m.state === 'SIFS_DATA') { m.state = 'BUSY_DATA'; m.timer = this.dataDuration; if (cS) cS.state = 'TRANSMITTING_DATA'; }
+        else if (m.state === 'BUSY_DATA') { m.state = 'SIFS_ACK'; m.timer = this.sifsTime; if (tS) tS.state = 'WAIT_SIFS_ACK'; }
+        else if (m.state === 'SIFS_ACK') { m.state = 'BUSY_ACK'; m.timer = this.ackDuration; if (tS) { tS.state = 'SEND_ACK'; this.stats.ackSent++; } }
+        else if (m.state === 'BUSY_ACK') {
+          m.state = 'IDLE'; if (tS) tS.state = 'IDLE';
+          if (cS) { cS.state = 'SUCCESS'; cS.txTimer = 400; cS.hasPacket = false; this.stats.totalSuccessful++; }
+          m.currentSender = null;
+        } else if (m.state === 'BUSY_COLLISION') {
+          m.state = 'IDLE';
+          s.forEach(st => { if (st.state === 'TRANSMITTING_RTS') { st.backoffSlots = Math.floor(Math.random() * 8) + 2; st.elapsedSlots = 0; st.slotTimer = 0; st.state = 'WAITING_MEDIUM'; } });
         }
       }
     }
-
-    // 2. Advance Stations
-    const attemptingToTx = [];
-    for (const st of this.stations) {
-      if (['WAIT_SIFS_CTS', 'SEND_CTS', 'WAIT_SIFS_DATA', 'TRANSMITTING_DATA', 'WAIT_SIFS_ACK', 'SEND_ACK'].includes(st.state)) continue;
-
-      switch (st.state) {
-        case 'IDLE':
-          break;
-
-        case 'WAITING_MEDIUM': {
-          if (!isMediumBusy) {
-            st.state = 'DIFS_WAIT';
-            st.difsTimer = this.difsTime;
-          }
-          break;
-        }
-
-        case 'DIFS_WAIT': {
-          if (isMediumBusy) {
-            st.state = 'WAITING_MEDIUM';
-          } else {
-            st.difsTimer -= deltaMs;
-            if (st.difsTimer <= 0) {
-              if (st.backoffSlots > 0) {
-                st.state = 'BACKOFF';
-                st.slotTimer = 0;
-              } else {
-                attemptingToTx.push(st);
-              }
-            }
-          }
-          break;
-        }
-
-        case 'BACKOFF': {
-          if (!isMediumBusy) {
-            st.slotTimer += deltaMs;
-            if (st.slotTimer >= this.slotTime) {   
-              st.slotTimer -= this.slotTime;
-              st.backoffSlots -= 1;
-              st.elapsedSlots += 1;
-
-              if (st.backoffSlots <= 0) {
-                attemptingToTx.push(st);
-              }
-            }
-          }
-          break;
-        }
-
-        case 'TRANSMITTING_RTS': {
-          break;
-        }
-
-        case 'SUCCESS': {
-          st.txTimer -= deltaMs;
-          if (st.txTimer <= 0) {
-            st.state = 'IDLE';
-            st.backoffSlots = 0;
-            st.elapsedSlots = 0;
-            st.targetId = null;
-          }
-          break;
-        }
+    const attempting = [], isBusy = m.state !== 'IDLE';
+    s.forEach(st => {
+      if (['WAIT_SIFS_CTS', 'SEND_CTS', 'WAIT_SIFS_DATA', 'TRANSMITTING_DATA', 'WAIT_SIFS_ACK', 'SEND_ACK'].includes(st.state)) return;
+      if (st.state === 'WAITING_MEDIUM' && !isBusy) { st.state = 'DIFS_WAIT'; st.difsTimer = this.difsTime; }
+      else if (st.state === 'DIFS_WAIT') {
+        if (isBusy) st.state = 'WAITING_MEDIUM';
+        else { st.difsTimer -= dMs; if (st.difsTimer <= 0) { if (st.backoffSlots > 0) { st.state = 'BACKOFF'; st.slotTimer = 0; } else attempting.push(st); } }
+      } else if (st.state === 'BACKOFF') {
+        if (!isBusy) { st.slotTimer += dMs; if (st.slotTimer >= this.slotTime) { st.slotTimer -= this.slotTime; st.backoffSlots--; st.elapsedSlots++; if (st.backoffSlots <= 0) attempting.push(st); } }
+      } else if (st.state === 'SUCCESS') {
+        st.txTimer -= dMs; if (st.txTimer <= 0) { st.state = 'IDLE'; st.backoffSlots = 0; st.elapsedSlots = 0; st.targetId = null; }
       }
-    }
-
-    if (attemptingToTx.length === 1) {
-      this.startSending(attemptingToTx[0]);
-    } else if (attemptingToTx.length > 1) {
-      this.stats.totalCollisions += 1;
-      this.medium.state = 'BUSY_COLLISION';
-      this.medium.timer = this.rtsDuration;
-      for (const st of attemptingToTx) {
-        st.state = 'TRANSMITTING_RTS';
-      }
+    });
+    if (attempting.length === 1) {
+      const st = attempting[0]; if (m.state === 'IDLE') { st.state = 'TRANSMITTING_RTS'; m.state = 'BUSY_RTS'; m.timer = this.rtsDuration; m.currentSender = st.id; }
+    } else if (attempting.length > 1) {
+      this.stats.totalCollisions++; m.state = 'BUSY_COLLISION'; m.timer = this.rtsDuration; attempting.forEach(st => st.state = 'TRANSMITTING_RTS');
     }
   }
-
-  startSending(st) {
-    if (this.medium.state !== 'IDLE') return;
-    
-    st.state = 'TRANSMITTING_RTS';
-    this.medium.state = 'BUSY_RTS';
-    this.medium.timer = this.rtsDuration;
-    this.medium.currentSender = st.id;
-  }
-
-  getMetrics() {
-    return {
-      totalGenerated: this.stats.totalGenerated,
-      totalSuccessful: this.stats.totalSuccessful,
-      totalCollisions: this.stats.totalCollisions,
-      ackSent: this.stats.ackSent,
-      channelState: this.medium.state
-    };
-  }
+  getMetrics() { return { totalGenerated: this.stats.totalGenerated, totalSuccessful: this.stats.totalSuccessful, totalCollisions: this.stats.totalCollisions, ackSent: this.stats.ackSent, channelState: this.medium.state }; }
 }
-
 window.CsmaCaSimulator = CsmaCaSimulator;
