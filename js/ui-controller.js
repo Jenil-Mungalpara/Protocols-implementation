@@ -124,29 +124,29 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
     } else if (proto === 'csmaca') {
-      let caHtml = `<div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; max-width: 600px;">`;
+      let caHtml = `<div style="display: flex; flex-direction: column; gap: 12px; margin: 0 auto 16px auto; width: 100%; max-width: 500px;">`;
       
-      [0, 1, 2, 3, 4].forEach(idx => {
+      [0, 1, 2].forEach(idx => {
           caHtml += `
             <div style="display: flex; gap: 12px; align-items: center; background: var(--bg-page); padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border-color);">
                 <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 700; color: var(--text-main); flex: 1;">
                     <input type="checkbox" id="chkSendCa_${idx}" style="width: 18px; height: 18px; accent-color: #6366f1; cursor: pointer;">
-                    Transmit from S${idx + 1}
+                    Transmit from Node ${idx + 1}
                 </label>
                 <span style="color: var(--text-muted); font-size: 14px; font-weight: 600;">to</span>
                 <select id="selRecvCa_${idx}" style="background: #ffffff; color: var(--text-main); padding: 6px; border-radius: 4px; border: 1px solid var(--border-color); font-size: 14px; font-weight: 600; outline: none; min-width: 80px;">
-                    ${[0, 1, 2, 3, 4].map(rIdx => rIdx !== idx ? `<option value="${rIdx}">S${rIdx + 1}</option>` : '').join('')}
+                    ${[0, 1, 2].map(rIdx => rIdx !== idx ? `<option value="${rIdx}">Node ${rIdx + 1}</option>` : '').join('')}
                 </select>
             </div>
           `;
       });
 
       caHtml += `</div>
-        <div style="display: flex; gap: 12px; align-items: center;">
+        <div style="display: flex; gap: 16px; align-items: center; justify-content: center; margin: 0 auto; width: 100%; max-width: 500px;">
             <button id="btnSendCustomCa" class="action-btn btn-primary" style="padding: 10px 24px; font-size: 1rem;">
                 ▶ SEND DATA
             </button>
-            <button id="btnResetCa" class="action-btn btn-danger" style="margin-left: auto;">
+            <button id="btnResetCa" class="action-btn btn-danger">
               Reset Simulation
             </button>
         </div>
@@ -155,7 +155,7 @@ document.addEventListener('DOMContentLoaded', () => {
       scenarioActionsContainer.innerHTML = caHtml;
 
       document.getElementById('btnSendCustomCa').addEventListener('click', () => {
-          [0, 1, 2, 3, 4].forEach(idx => {
+          [0, 1, 2].forEach(idx => {
               const chk = document.getElementById(`chkSendCa_${idx}`);
               if (chk && chk.checked) {
                   const receiver = parseInt(document.getElementById(`selRecvCa_${idx}`).value);

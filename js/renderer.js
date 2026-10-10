@@ -219,149 +219,195 @@ class SimRenderer {
   renderCsmaCa(sim, simTime) {
     const ctx = this.ctx;
     const width = this.width;
-    const leftMargin = 140;
-    const rightMargin = 50;
-    const axisWidth = width - leftMargin - rightMargin;
+    const height = this.height;
 
     // Slide Header Title
     ctx.save();
     ctx.fillStyle = '#0f172a';
     ctx.font = 'bold 15px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-    ctx.fillText('802.11 - CSMA/CA Dynamic Simulator', 30, 32);
-
-    ctx.font = '13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-    ctx.fillStyle = '#475569';
-    ctx.fillText('Select any sender and receiver', 30, 52);
+    ctx.fillText('802.11 - CSMA/CA Space View (RTS/CTS)', 30, 32);
 
     // Medium state status text
     const medState = sim.medium.state;
     let statusText = 'Medium: Idle';
     let statusCol = '#059669';
-    if (medState === 'BUSY_DATA') { statusText = 'Medium: Busy (DATA)'; statusCol = '#2563eb'; }
-    else if (medState === 'SIFS') { statusText = 'Medium: SIFS Gap'; statusCol = '#d97706'; }
+    if (medState === 'BUSY_RTS') { statusText = 'Medium: Busy (RTS)'; statusCol = '#eab308'; }
+    else if (medState === 'BUSY_CTS') { statusText = 'Medium: Busy (CTS)'; statusCol = '#f97316'; }
+    else if (medState === 'BUSY_DATA') { statusText = 'Medium: Busy (DATA)'; statusCol = '#2563eb'; }
     else if (medState === 'BUSY_ACK') { statusText = 'Medium: Busy (ACK)'; statusCol = '#059669'; }
+    else if (medState.startsWith('SIFS')) { statusText = 'Medium: SIFS Gap'; statusCol = '#d97706'; }
 
     ctx.font = 'bold 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
     ctx.fillStyle = statusCol;
     ctx.textAlign = 'right';
-    ctx.fillText(statusText, width - rightMargin, 35);
-    ctx.textAlign = 'left';
+    ctx.fillText(statusText, width - 50, 35);
     ctx.restore();
 
-    const startX = leftMargin + 20;
-    const difsW = 70;
-    const dataW = 150;
-    const sifsW = 45;
-    const ackW = 45;
-
-    const dataStartX = startX + difsW;
-    const dataEndX = dataStartX + dataW;
-    const sifsEndX = dataEndX + sifsW;
-    const ackEndX = sifsEndX + ackW;
-
-    const rows = sim.stations.map((st, i) => ({
-      id: i, label: st.name, st: st, y: 90 + (i * 65)
-    }));
+    // Explicit Phase Banner
+    let phaseText = 'IDLE';
+    let phaseCol = '#64748b';
+    if (medState === 'BUSY_RTS') {
+      phaseText = 'RTS (Request To Send)';
+      phaseCol = '#eab308';
+    } else if (medState === 'BUSY_CTS') {
+      phaseText = 'CTS (Clear To Send)';
+      phaseCol = '#f97316';
+    } else if (medState === 'BUSY_DATA') {
+      phaseText = 'DATA (Transmitting)';
+      phaseCol = '#38bdf8';
+    } else if (medState === 'BUSY_ACK') {
+      phaseText = 'ACK (Acknowledgement)';
+      phaseCol = '#10b981';
+    } else if (medState.startsWith('SIFS')) {
+      phaseText = 'SIFS (Short Inter-frame Space)';
+      phaseCol = '#d97706';
+    } else if (sim.stations.some(s => s.state === 'DIFS_WAIT')) {
+      phaseText = 'DIFS (DCF Inter-frame Space)';
+      phaseCol = '#eab308';
+    }
 
     ctx.save();
+    ctx.font = 'bold 20px Inter, sans-serif';
+    ctx.fillStyle = phaseCol;
+    ctx.textAlign = 'center';
+    ctx.fillText(`Current Phase: ${phaseText}`, width / 2, 70);
+    ctx.restore();
 
-    rows.forEach(r => {
-      // Timeline Axis
-      ctx.fillStyle = '#1e293b';
-      ctx.font = '13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-      ctx.textAlign = 'right';
-      ctx.fillText(r.label, leftMargin - 20, r.y + 4);
-      ctx.textAlign = 'left';
+    // Node Positions for Triangle (Shifted down to avoid overlapping with phase text)
+    const positions = [
+      { x: width / 2, y: 160 }, // Node 1 (Top Center)
+      { x: width / 2 - 220, y: 340 }, // Node 2 (Bottom Left)
+      { x: width / 2 + 220, y: 340 }  // Node 3 (Bottom Right)
+    ];
 
-      ctx.strokeStyle = '#334155';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(leftMargin, r.y);
-      ctx.lineTo(leftMargin + axisWidth, r.y);
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(leftMargin + axisWidth - 8, r.y - 4);
-      ctx.lineTo(leftMargin + axisWidth, r.y);
-      ctx.lineTo(leftMargin + axisWidth - 8, r.y + 4);
-      ctx.stroke();
-
-      const st = r.st;
-      const oY = r.y;
-
-      // 1. SENDER LOGIC (DIFS + DATA)
-      if (st.state === 'DIFS_WAIT' || st.state === 'TRANSMITTING' || st.state === 'WAIT_ACK' || (st.state === 'SUCCESS' && st.targetId !== null)) {
-        this.drawDimensionArrow(ctx, startX, dataStartX, oY - 18, 'DIFS');
+    // Draw active transmissions (lines between nodes)
+    ctx.save();
+    if (medState.startsWith('BUSY_')) {
+      const currentSenderId = sim.medium.currentSender;
+      if (currentSenderId !== null && sim.stations[currentSenderId]) {
+        const sender = sim.stations[currentSenderId];
+        const targetId = sender.targetId;
         
-        ctx.strokeStyle = '#64748b';
-        ctx.lineWidth = 1;
+        if (targetId !== null) {
+          const fromPos = positions[currentSenderId];
+          const toPos = positions[targetId];
+
+          ctx.lineWidth = 4;
+          ctx.setLineDash([10, 10]);
+          ctx.lineDashOffset = -simTime / 20; // Animate dash
+          
+          let lineText = '';
+          if (medState === 'BUSY_RTS') {
+            ctx.strokeStyle = '#eab308';
+            ctx.shadowColor = '#eab308';
+            lineText = 'RTS';
+          } else if (medState === 'BUSY_CTS') {
+            ctx.strokeStyle = '#f97316';
+            ctx.shadowColor = '#f97316';
+            ctx.lineDashOffset = simTime / 20; // Reverse animation
+            lineText = 'CTS';
+          } else if (medState === 'BUSY_DATA') {
+            ctx.strokeStyle = '#38bdf8';
+            ctx.shadowColor = '#38bdf8';
+            lineText = 'DATA';
+          } else if (medState === 'BUSY_ACK') {
+            ctx.strokeStyle = '#10b981';
+            ctx.shadowColor = '#10b981';
+            ctx.lineDashOffset = simTime / 20; // Reverse animation
+            lineText = 'ACK';
+          }
+          
+          ctx.shadowBlur = 10;
+          ctx.beginPath();
+          ctx.moveTo(fromPos.x, fromPos.y);
+          ctx.lineTo(toPos.x, toPos.y);
+          ctx.stroke();
+
+          // Draw label on line
+          const midX = (fromPos.x + toPos.x) / 2;
+          const midY = (fromPos.y + toPos.y) / 2;
+          ctx.setLineDash([]);
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = ctx.strokeStyle;
+          ctx.font = 'bold 16px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          // Outline for better readability
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = '#0f172a';
+          ctx.strokeText(lineText, midX, midY - 10);
+          ctx.fillText(lineText, midX, midY - 10);
+        }
+      }
+    }
+    ctx.restore();
+
+    // Draw Nodes
+    ctx.save();
+    sim.stations.forEach((st, i) => {
+      if (i >= 3) return; // Only 3 nodes
+      const pos = positions[i];
+
+      let stateColor = '#64748b'; // IDLE
+      if (['TRANSMITTING_RTS', 'TRANSMITTING_DATA'].includes(st.state)) stateColor = '#38bdf8';
+      else if (['SEND_CTS', 'SEND_ACK'].includes(st.state)) stateColor = '#10b981';
+      else if (['BACKOFF', 'WAITING_MEDIUM', 'DIFS_WAIT'].includes(st.state)) stateColor = '#eab308';
+      else if (st.state === 'SUCCESS') stateColor = '#10b981';
+      else if (st.state.startsWith('WAIT_SIFS')) stateColor = '#d97706';
+
+      // Draw Range/Antenna Area
+      if (['TRANSMITTING_RTS', 'TRANSMITTING_DATA', 'SEND_CTS', 'SEND_ACK'].includes(st.state)) {
         ctx.beginPath();
-        ctx.moveTo(startX, oY - 26); ctx.lineTo(startX, oY + 8);
-        ctx.moveTo(dataStartX, oY - 26); ctx.lineTo(dataStartX, oY + 8);
+        ctx.arc(pos.x, pos.y, 80 + Math.sin(simTime / 100) * 10, 0, Math.PI * 2);
+        ctx.fillStyle = stateColor + '22'; // Transparent fill
+        ctx.fill();
+        ctx.strokeStyle = stateColor + '55';
+        ctx.lineWidth = 1;
         ctx.stroke();
-
-        if (st.state === 'TRANSMITTING' || st.state === 'WAIT_ACK' || st.state === 'SUCCESS') {
-          ctx.fillStyle = '#e0e7ff';
-          ctx.strokeStyle = '#3730a3';
-          ctx.lineWidth = 1.2;
-          ctx.fillRect(dataStartX, oY - 28, dataW, 28);
-          ctx.strokeRect(dataStartX, oY - 28, dataW, 28);
-
-          ctx.fillStyle = '#1e1b4b';
-          ctx.font = '12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText(`DATA to S${st.targetId + 1}`, dataStartX + dataW / 2, oY - 10);
-          ctx.textAlign = 'left';
-        }
       }
 
-      // 2. RECEIVER LOGIC (SIFS + ACK)
-      const isTarget = sim.medium.currentSender !== null && sim.stations[sim.medium.currentSender].targetId === st.id;
-      if (st.state === 'SIFS_WAIT' || st.state === 'SEND_ACK' || isTarget) {
-        if (medState === 'SIFS' || medState === 'BUSY_ACK') {
-           this.drawDimensionArrow(ctx, dataEndX, sifsEndX, oY - 18, 'SIFS');
-        }
-        
-        if (st.state === 'SEND_ACK' || (st.state === 'IDLE' && medState === 'IDLE' && isTarget)) {
-          ctx.fillStyle = '#2563eb';
-          ctx.strokeStyle = '#1d4ed8';
-          ctx.lineWidth = 1.2;
-          ctx.fillRect(sifsEndX, oY - 28, ackW, 28);
-          ctx.strokeRect(sifsEndX, oY - 28, ackW, 28);
+      // Draw Node Box
+      ctx.shadowColor = stateColor;
+      ctx.shadowBlur = st.state !== 'IDLE' ? 15 : 0;
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = stateColor;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, 35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
 
-          ctx.fillStyle = '#ffffff';
-          ctx.font = 'bold 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText('ACK', sifsEndX + ackW / 2, oY - 10);
-          ctx.textAlign = 'left';
-        }
-      }
+      // Node Label
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 14px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(st.name, pos.x, pos.y - 45);
 
-      // 3. OTHER STATION LOGIC (WAITING, BACKOFF, DIFS)
-      if (st.state === 'WAITING_MEDIUM' || st.state === 'BACKOFF' || (st.state === 'IDLE' && medState !== 'IDLE' && !isTarget && st.targetId === null)) {
-        if (medState !== 'IDLE') {
-          this.drawDimensionArrow(ctx, dataStartX, ackEndX, oY + 18, 'waiting time');
-        }
-        
-        const otherDifsEnd = ackEndX + difsW;
-        if (st.state === 'BACKOFF' || (st.state === 'WAITING_MEDIUM' && medState === 'IDLE')) {
-          this.drawDimensionArrow(ctx, ackEndX, otherDifsEnd, oY - 18, 'DIFS');
-        }
+      // Node State Badge
+      ctx.fillStyle = stateColor;
+      ctx.font = '12px Inter, sans-serif';
+      ctx.fillText(st.state, pos.x, pos.y + 5);
 
+      // Backoff/Timer Info
+      if (st.state === 'BACKOFF' || st.state === 'DIFS_WAIT') {
+        ctx.fillStyle = '#eab308';
+        ctx.font = 'bold 11px monospace';
         if (st.state === 'BACKOFF') {
-          const contentionW = 20 * Math.max(1, st.elapsedSlots + st.backoffSlots);
-          ctx.fillStyle = '#fb7185';
-          ctx.strokeStyle = '#e11d48';
-          ctx.lineWidth = 1;
-          ctx.fillRect(otherDifsEnd, oY - 26, contentionW, 26);
-          ctx.strokeRect(otherDifsEnd, oY - 26, contentionW, 26);
-
-          ctx.fillStyle = '#1e293b';
-          ctx.font = '11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-          ctx.textAlign = 'right';
-          ctx.fillText('contention', otherDifsEnd + contentionW / 2 + 8, oY + 28);
-          ctx.textAlign = 'left';
+            ctx.fillText(`Backoff: ${st.backoffSlots}`, pos.x, pos.y + 50);
+        } else {
+            ctx.fillText(`DIFS`, pos.x, pos.y + 50);
         }
+      }
+      
+      // NAV (Network Allocation Vector) logic for third-party stations
+      const currentSenderId = sim.medium.currentSender;
+      const currentSenderNode = currentSenderId !== null ? sim.stations[currentSenderId] : null;
+      const isThirdParty = currentSenderNode && st.id !== currentSenderNode.id && st.id !== currentSenderNode.targetId;
+
+      if (medState !== 'IDLE' && isThirdParty) {
+          ctx.fillStyle = '#ef4444';
+          ctx.font = 'bold 11px monospace';
+          ctx.fillText(`NAV Active`, pos.x, pos.y + 50);
       }
     });
 

@@ -1,6 +1,6 @@
 /**
  * csma_ca.js
- * Implementation of 802.11 CSMA/CA Access Method I
+ * Implementation of 802.11 CSMA/CA Access Method II (with RTS/CTS)
  * Updated for dynamic stations
  */
 
@@ -9,11 +9,13 @@ class CsmaCaSimulator {
     this.name = 'CSMA/CA';
     this.logger = logger || console.log;
 
-    this.slotTime = 120;     // 1 slot = 120ms
-    this.difsTime = 360;     // DIFS = 3 slots
-    this.sifsTime = 120;     // SIFS = 1 slot
-    this.dataDuration = 1000;// DATA frame duration
-    this.ackDuration = 300;  // ACK duration
+    this.slotTime = 500;     // 1 slot = 500ms
+    this.difsTime = 1500;    // DIFS = 3 slots
+    this.sifsTime = 1000;    // SIFS = 2 slots (made it longer for observability)
+    this.rtsDuration = 2000; // RTS frame duration
+    this.ctsDuration = 2000; // CTS frame duration
+    this.dataDuration = 4000;// DATA frame duration
+    this.ackDuration = 2000; // ACK duration
 
     this.stations = [];
     this.medium = {
@@ -34,14 +36,14 @@ class CsmaCaSimulator {
   }
 
   init() {
-    this.stations = Array.from({ length: 5 }, (_, i) => ({
+    this.stations = Array.from({ length: 3 }, (_, i) => ({
       id: i,
-      name: `Station ${i + 1}`,
-      state: 'IDLE',        // IDLE, WAITING_MEDIUM, DIFS_WAIT, BACKOFF, TRANSMITTING, WAIT_ACK, SUCCESS, SIFS_WAIT, SEND_ACK
+      name: `Node ${i + 1}`,
+      state: 'IDLE',
       hasPacket: false,
       targetId: null,
-      backoffSlots: 0,      // residual backoff
-      elapsedSlots: 0,      // elapsed backoff
+      backoffSlots: 0,
+      elapsedSlots: 0,
       difsTimer: 0,
       slotTimer: 0,
       txTimer: 0
@@ -87,39 +89,74 @@ class CsmaCaSimulator {
       st.difsTimer = this.difsTime;
       st.backoffSlots = 0;
       st.elapsedSlots = 0;
-      this.logger(`[${st.name}] Ready to send to Station ${receiverId + 1}. Medium Free. Waiting DIFS.`, 'info');
     } else {
       st.backoffSlots = customBackoff !== null ? customBackoff : (Math.floor(Math.random() * 4) + 2);
       st.elapsedSlots = 0;
       st.slotTimer = 0;
       st.state = 'WAITING_MEDIUM';
-      this.logger(`[${st.name}] Medium busy! Waiting for free IFS + random backoff.`, 'info');
     }
   }
 
   runSlideDemo() {
     this.init();
-    this.injectPacket(0, 1, 0); // Sender 0 to 1
-    setTimeout(() => {
-      this.injectPacket(2, 4, 2); // Sender 2 to 4 arrives while busy
-    }, 250);
   }
 
   step(deltaMs, simTime) {
     const isMediumBusy = (this.medium.state !== 'IDLE');
 
     // 1. Advance Medium & Receiver
-    if (this.medium.state === 'BUSY_DATA') {
+    if (this.medium.state === 'BUSY_RTS') {
       this.medium.timer -= deltaMs;
       if (this.medium.timer <= 0) {
-        this.medium.state = 'SIFS';
+        this.medium.state = 'SIFS_CTS';
         this.medium.timer = this.sifsTime;
         const currentSender = this.stations[this.medium.currentSender];
         if (currentSender && currentSender.targetId !== null) {
-            this.stations[currentSender.targetId].state = 'SIFS_WAIT';
+            this.stations[currentSender.targetId].state = 'WAIT_SIFS_CTS';
         }
       }
-    } else if (this.medium.state === 'SIFS') {
+    } else if (this.medium.state === 'SIFS_CTS') {
+      this.medium.timer -= deltaMs;
+      if (this.medium.timer <= 0) {
+        this.medium.state = 'BUSY_CTS';
+        this.medium.timer = this.ctsDuration;
+        const currentSender = this.stations[this.medium.currentSender];
+        if (currentSender && currentSender.targetId !== null) {
+            this.stations[currentSender.targetId].state = 'SEND_CTS';
+        }
+      }
+    } else if (this.medium.state === 'BUSY_CTS') {
+      this.medium.timer -= deltaMs;
+      if (this.medium.timer <= 0) {
+        this.medium.state = 'SIFS_DATA';
+        this.medium.timer = this.sifsTime;
+        const currentSender = this.stations[this.medium.currentSender];
+        if (currentSender && currentSender.targetId !== null) {
+            currentSender.state = 'WAIT_SIFS_DATA';
+            this.stations[currentSender.targetId].state = 'IDLE'; // receiver goes idle waiting for data
+        }
+      }
+    } else if (this.medium.state === 'SIFS_DATA') {
+      this.medium.timer -= deltaMs;
+      if (this.medium.timer <= 0) {
+        this.medium.state = 'BUSY_DATA';
+        this.medium.timer = this.dataDuration;
+        const currentSender = this.stations[this.medium.currentSender];
+        if (currentSender) {
+            currentSender.state = 'TRANSMITTING_DATA';
+        }
+      }
+    } else if (this.medium.state === 'BUSY_DATA') {
+      this.medium.timer -= deltaMs;
+      if (this.medium.timer <= 0) {
+        this.medium.state = 'SIFS_ACK';
+        this.medium.timer = this.sifsTime;
+        const currentSender = this.stations[this.medium.currentSender];
+        if (currentSender && currentSender.targetId !== null) {
+            this.stations[currentSender.targetId].state = 'WAIT_SIFS_ACK';
+        }
+      }
+    } else if (this.medium.state === 'SIFS_ACK') {
       this.medium.timer -= deltaMs;
       if (this.medium.timer <= 0) {
         this.medium.state = 'BUSY_ACK';
@@ -128,7 +165,6 @@ class CsmaCaSimulator {
         if (currentSender && currentSender.targetId !== null) {
             this.stations[currentSender.targetId].state = 'SEND_ACK';
             this.stats.ackSent += 1;
-            this.logger(`[Station ${currentSender.targetId + 1}] Sending ACK.`, 'info');
         }
       }
     } else if (this.medium.state === 'BUSY_ACK') {
@@ -146,7 +182,6 @@ class CsmaCaSimulator {
             currentSender.txTimer = 400;
             currentSender.hasPacket = false;
             this.stats.totalSuccessful += 1;
-            this.logger(`[${currentSender.name}] ACK received!`, 'info');
         }
         this.medium.currentSender = null;
       }
@@ -154,7 +189,7 @@ class CsmaCaSimulator {
 
     // 2. Advance Stations
     for (const st of this.stations) {
-      if (st.state === 'SIFS_WAIT' || st.state === 'SEND_ACK') continue;
+      if (['WAIT_SIFS_CTS', 'SEND_CTS', 'WAIT_SIFS_DATA', 'TRANSMITTING_DATA', 'WAIT_SIFS_ACK', 'SEND_ACK'].includes(st.state)) continue;
 
       switch (st.state) {
         case 'IDLE':
@@ -201,15 +236,7 @@ class CsmaCaSimulator {
           break;
         }
 
-        case 'TRANSMITTING': {
-          st.txTimer -= deltaMs;
-          if (st.txTimer <= 0) {
-            st.state = 'WAIT_ACK';
-          }
-          break;
-        }
-
-        case 'WAIT_ACK': {
+        case 'TRANSMITTING_RTS': {
           break;
         }
 
@@ -228,19 +255,12 @@ class CsmaCaSimulator {
   }
 
   startSending(st) {
-    if (this.medium.state !== 'IDLE' && this.medium.state !== 'BUSY_DATA') return;
+    if (this.medium.state !== 'IDLE') return;
     
-    // Very naive collision representation
-    if (this.medium.state === 'BUSY_DATA') {
-        this.stats.totalCollisions++;
-    }
-
-    st.state = 'TRANSMITTING';
-    st.txTimer = this.dataDuration;
-    this.medium.state = 'BUSY_DATA';
-    this.medium.timer = this.dataDuration;
+    st.state = 'TRANSMITTING_RTS';
+    this.medium.state = 'BUSY_RTS';
+    this.medium.timer = this.rtsDuration;
     this.medium.currentSender = st.id;
-    this.logger(`[${st.name}] Sending DATA frame.`, 'info');
   }
 
   getMetrics() {
