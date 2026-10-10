@@ -185,9 +185,23 @@ class CsmaCaSimulator {
         }
         this.medium.currentSender = null;
       }
+    } else if (this.medium.state === 'BUSY_COLLISION') {
+      this.medium.timer -= deltaMs;
+      if (this.medium.timer <= 0) {
+        this.medium.state = 'IDLE';
+        for (const st of this.stations) {
+          if (st.state === 'TRANSMITTING_RTS') {
+            st.backoffSlots = Math.floor(Math.random() * 8) + 2;
+            st.elapsedSlots = 0;
+            st.slotTimer = 0;
+            st.state = 'WAITING_MEDIUM';
+          }
+        }
+      }
     }
 
     // 2. Advance Stations
+    const attemptingToTx = [];
     for (const st of this.stations) {
       if (['WAIT_SIFS_CTS', 'SEND_CTS', 'WAIT_SIFS_DATA', 'TRANSMITTING_DATA', 'WAIT_SIFS_ACK', 'SEND_ACK'].includes(st.state)) continue;
 
@@ -213,7 +227,7 @@ class CsmaCaSimulator {
                 st.state = 'BACKOFF';
                 st.slotTimer = 0;
               } else {
-                this.startSending(st);
+                attemptingToTx.push(st);
               }
             }
           }
@@ -229,7 +243,7 @@ class CsmaCaSimulator {
               st.elapsedSlots += 1;
 
               if (st.backoffSlots <= 0) {
-                this.startSending(st);
+                attemptingToTx.push(st);
               }
             }
           }
@@ -250,6 +264,17 @@ class CsmaCaSimulator {
           }
           break;
         }
+      }
+    }
+
+    if (attemptingToTx.length === 1) {
+      this.startSending(attemptingToTx[0]);
+    } else if (attemptingToTx.length > 1) {
+      this.stats.totalCollisions += 1;
+      this.medium.state = 'BUSY_COLLISION';
+      this.medium.timer = this.rtsDuration;
+      for (const st of attemptingToTx) {
+        st.state = 'TRANSMITTING_RTS';
       }
     }
   }

@@ -235,6 +235,7 @@ class SimRenderer {
     else if (medState === 'BUSY_CTS') { statusText = 'Medium: Busy (CTS)'; statusCol = '#f97316'; }
     else if (medState === 'BUSY_DATA') { statusText = 'Medium: Busy (DATA)'; statusCol = '#2563eb'; }
     else if (medState === 'BUSY_ACK') { statusText = 'Medium: Busy (ACK)'; statusCol = '#059669'; }
+    else if (medState === 'BUSY_COLLISION') { statusText = 'Medium: Collision (RTS)'; statusCol = '#ef4444'; }
     else if (medState.startsWith('SIFS')) { statusText = 'Medium: SIFS Gap'; statusCol = '#d97706'; }
 
     ctx.font = 'bold 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
@@ -249,6 +250,9 @@ class SimRenderer {
     if (medState === 'BUSY_RTS') {
       phaseText = 'RTS (Request To Send)';
       phaseCol = '#eab308';
+    } else if (medState === 'BUSY_COLLISION') {
+      phaseText = 'COLLISION (Overlapping RTS)';
+      phaseCol = '#ef4444';
     } else if (medState === 'BUSY_CTS') {
       phaseText = 'CTS (Clear To Send)';
       phaseCol = '#f97316';
@@ -276,8 +280,8 @@ class SimRenderer {
     // Node Positions for Triangle (Shifted down to avoid overlapping with phase text)
     const positions = [
       { x: width / 2, y: 160 }, // Node 1 (Top Center)
-      { x: width / 2 - 220, y: 340 }, // Node 2 (Bottom Left)
-      { x: width / 2 + 220, y: 340 }  // Node 3 (Bottom Right)
+      { x: width / 2 - 220, y: 290 }, // Node 2 (Bottom Left)
+      { x: width / 2 + 220, y: 290 }  // Node 3 (Bottom Right)
     ];
 
     // Draw active transmissions (lines between nodes)
@@ -389,13 +393,23 @@ class SimRenderer {
       ctx.fillText(st.state, pos.x, pos.y + 5);
 
       // Backoff/Timer Info
-      if (st.state === 'BACKOFF' || st.state === 'DIFS_WAIT') {
+      if (['BACKOFF', 'DIFS_WAIT', 'WAITING_MEDIUM'].includes(st.state)) {
         ctx.fillStyle = '#eab308';
         ctx.font = 'bold 11px monospace';
         if (st.state === 'BACKOFF') {
             ctx.fillText(`Backoff: ${st.backoffSlots}`, pos.x, pos.y + 50);
-        } else {
-            ctx.fillText(`DIFS`, pos.x, pos.y + 50);
+        } else if (st.state === 'DIFS_WAIT') {
+            if (st.backoffSlots > 0) {
+                 ctx.fillText(`DIFS (Next: ${st.backoffSlots})`, pos.x, pos.y + 50);
+            } else {
+                 ctx.fillText(`DIFS`, pos.x, pos.y + 50);
+            }
+        } else if (st.state === 'WAITING_MEDIUM') {
+            if (st.backoffSlots > 0) {
+                 ctx.fillText(`Paused: ${st.backoffSlots}`, pos.x, pos.y + 50);
+            } else {
+                 ctx.fillText(`Waiting`, pos.x, pos.y + 50);
+            }
         }
       }
       
@@ -407,7 +421,7 @@ class SimRenderer {
       if (medState !== 'IDLE' && isThirdParty) {
           ctx.fillStyle = '#ef4444';
           ctx.font = 'bold 11px monospace';
-          ctx.fillText(`NAV Active`, pos.x, pos.y + 50);
+          ctx.fillText(`NAV Active`, pos.x, pos.y + 65);
       }
     });
 
