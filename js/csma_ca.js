@@ -188,7 +188,7 @@ class CsmaCaSimulator {
         case 'BACKOFF': {
           if (!isMediumBusy) {
             st.slotTimer += deltaMs;
-            if (st.slotTimer >= this.slotTime) {
+            if (st.slotTimer >= this.slotTime) {   
               st.slotTimer -= this.slotTime;
               st.backoffSlots -= 1;
               st.elapsedSlots += 1;
