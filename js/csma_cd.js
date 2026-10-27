@@ -55,9 +55,11 @@ class CsmaCdSimulator {
         const a = this.busSignals[i], b = this.busSignals[j];
         if (a.senderId !== b.senderId && (a.active || b.active) && Math.max(a.leftX, b.leftX) <= Math.min(a.rightX, b.rightX)) {
           const m = (Math.max(a.leftX, b.leftX) + Math.min(a.rightX, b.rightX)) / 2;
+          if (!this.collisionSpots.some(c => Math.abs(c.x - m) < 30)) this.collisionSpots.push({ x: m, timestamp: simTime });
         }
       }
     }
+    this._collisionCountedThisStep = false;
     this.nodes.forEach(n => this.updateNode(n, dMs));
     const tx = this.nodes.filter(n => n.state === 'TRANSMITTING' || n.state === 'JAMMING');
     this.stats.channelState = 
@@ -97,7 +99,10 @@ class CsmaCdSimulator {
     else if (n.state === 'TRANSMITTING') {
       n.txElapsedTime += dMs;
       if (this.isBusyAt(n)) {
-        this.stats.totalCollisions++; 
+        if (!this._collisionCountedThisStep) {
+          this.stats.totalCollisions++;
+          this._collisionCountedThisStep = true;
+        }
         n.collisionCount++; 
         this.stopSignal(n);
         n.state = 'JAMMING';
