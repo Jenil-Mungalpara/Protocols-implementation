@@ -10,7 +10,7 @@ class BitmapSimulator {
     this.phase = 'IDLE';
     this.contentionTimer = 0;
     this.currentReservationSlot = 0;
-    this.phaseTimer = 0; //baki rahelo time 
+    this.phaseTimer = 0; //baki rahelo time  (transmitting)
     this.activeTransmittingStationIndex = -1;
     this.transmissionSchedule = [];
     this.currentSchedulePointer = 0;
@@ -31,7 +31,8 @@ class BitmapSimulator {
   }
   startContention() {
     if (this.phase !== 'IDLE') return;
-    this.phase = 'RESERVATION'; this.contentionTimer = this.contentionDuration;
+    this.phase = 'RESERVATION'; 
+    this.contentionTimer = this.contentionDuration;
     this.currentReservationSlot = 0;
     this.stations.forEach((st, i) => this.bitmap[i] = st.hasFrame ? 1 : 0);
     this.stats.roundNumber++;
@@ -49,7 +50,9 @@ class BitmapSimulator {
       );
 
       if (this.contentionTimer <= 0) {
-        this.contentionTimer = 0; this.currentReservationSlot = this.numStations; this.transmissionSchedule = [];
+        this.contentionTimer = 0; 
+        this.currentReservationSlot = this.numStations; 
+        this.transmissionSchedule = [];
         //after each slot which stations still have ...
         this.stations.forEach((st, i) => {
           this.bitmap[i] = st.hasFrame ? 1 : 0;
@@ -78,9 +81,11 @@ class BitmapSimulator {
         this.currentSchedulePointer++;
         //still remaining 
         if (this.currentSchedulePointer < this.transmissionSchedule.length) {
-          this.activeTransmittingStationIndex = this.transmissionSchedule[this.currentSchedulePointer]; this.phaseTimer = this.frameDuration;
+          this.activeTransmittingStationIndex = this.transmissionSchedule[this.currentSchedulePointer]; 
+          this.phaseTimer = this.frameDuration;
         } else {
-          this.phase = 'IDLE'; this.activeTransmittingStationIndex = -1; this.transmissionSchedule = [];
+          this.phase = 'IDLE'; 
+          this.activeTransmittingStationIndex = -1; this.transmissionSchedule = [];
         }
       }
     }

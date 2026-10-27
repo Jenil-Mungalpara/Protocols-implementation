@@ -3,7 +3,7 @@ class CsmaCaSimulator {
   constructor(logger) {
     this.name = 'CSMA/CA';
     this.logger = logger || console.log;
-    this.slotTime = 500;
+    this.slotTime = 500; //backoff 
     this.difsTime = 1500;
     this.sifsTime = 1000;
     this.rtsDuration = 2000;

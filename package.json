@@ -1,0 +1,13 @@
+{
+  "name": "protocols-implementation",
+  "version": "1.0.0",
+  "description": "Interactive MAC Sublayer Protocol Simulator (CSMA/CD, CSMA/CA, Bitmap)",
+  "scripts": {
+    "build": "npx esbuild js/main.jsx --outfile=js/main.js --loader:.jsx=jsx --format=iife --global-name=SimulatorApp",
+    "watch": "npx esbuild js/main.jsx --outfile=js/main.js --loader:.jsx=jsx --format=iife --global-name=SimulatorApp --watch",
+    "serve": "npx serve ."
+  },
+  "keywords": ["csma-cd", "csma-ca", "bitmap-protocol", "computer-networks"],
+  "author": "",
+  "license": "ISC"
+}
