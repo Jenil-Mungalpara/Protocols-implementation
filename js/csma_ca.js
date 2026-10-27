@@ -1,4 +1,3 @@
-
 class CsmaCaSimulator {
   constructor(logger) {
     this.name = 'CSMA/CA';
@@ -157,6 +156,7 @@ class CsmaCaSimulator {
         m.currentSender = st.id;
       }
     }
+    // Colision Detection
     else if (attempting.length > 1) {
       this.stats.totalCollisions++;
       m.state = 'BUSY_COLLISION';

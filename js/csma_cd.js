@@ -34,6 +34,8 @@ class CsmaCdSimulator {
   }
 
   step(dMs, simTime) {
+
+    // updating signal
     const d = this.propSpeed * dMs;
     this.busSignals.forEach(s => {
       if (s.leftX > 0) s.leftX = Math.max(0, s.leftX - d);
@@ -62,6 +64,7 @@ class CsmaCdSimulator {
     (tx.length === 1 || this.busSignals.length > 0) ? 'BUSY' : 'IDLE';
   }
   //check if pos at the node is busy
+  // Carrier sense
   isBusyAt(n) { 
     return this.busSignals.some(s => s.senderId !== n.id && n.x >= s.leftX && n.x <= s.rightX); 
   }
@@ -84,7 +87,7 @@ class CsmaCdSimulator {
     }); 
   }
   
-  updateNode(n, dMs) {
+  updateNode(n, dMs) { // start transmission
     if (n.state === 'IDLE' && n.queue > 0) n.state = 'SENSING';
     if (n.state === 'SENSING' && !this.isBusyAt(n)) {
       n.state = 'TRANSMITTING'; 
@@ -101,11 +104,13 @@ class CsmaCdSimulator {
         n.jamElapsedTime = 0; 
         this.addSignal(n, 'JAM');
       } 
+      // transmission end
       else if (n.txElapsedTime >= this.frameDuration) {
         n.state = 'SUCCESS'; n.queue--; n.collisionCount = 0; this.stats.totalSuccessful++; this.stopSignal(n);
         setTimeout(() => { if (n.state === 'SUCCESS') n.state = n.queue > 0 ? 'SENSING' : 'IDLE'; }, 400);
       }
-    } 
+    }
+    // jam
     else if (n.state === 'JAMMING') {
       n.jamElapsedTime += dMs;
       if (n.jamElapsedTime >= this.jamDuration) {
@@ -117,7 +122,8 @@ class CsmaCdSimulator {
           n.state = 'BACKOFF';
         }
       }
-    } 
+    }
+    // backoff 
     else if (n.state === 'BACKOFF') {
       n.backoffRemainingTime -= dMs;
       if (n.backoffRemainingTime <= 0) n.state = 'SENSING';
