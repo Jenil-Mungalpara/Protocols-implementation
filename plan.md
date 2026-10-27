@@ -103,12 +103,10 @@ Protocols-implementation/
 ├── css/
 │   └── styles.css               # Modern, responsive, dark-mode glassmorphic theme
 ├── js/
-│   ├── engine.js                # Core discrete-event tick engine & time-step controller
 │   ├── csma_cd.js               # CSMA/CD bus simulation logic & pulse propagation
 │   ├── csma_ca.js               # CSMA/CA wireless simulation, RTS/CTS & NAV state
 │   ├── bitmap.js                # Bitmap reservation slots & sequential transmission
-│   ├── renderer.js              # Canvas 2D visualization (bus lines, radio waves, bit strips)
-│   └── ui-controller.js         # Controls, sliders, scenario presets, event logs & stats
+│   └── main.jsx                 # Unified React App & UI with CsmaCd, CsmaCa, and Bitmap components
 │
 ├── README.md                    # Project documentation & presentation guide
 └── plan.md                      # This specification document

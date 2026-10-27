@@ -102,12 +102,10 @@ Protocols-implementation/
 ├── css/
 │   └── styles.css               # Responsive dark-mode glassmorphic interface
 └── js/
-    ├── engine.js                # Universal discrete-time simulator clock & loop
     ├── csma_cd.js               # CSMA/CD bus simulation, signals, JAM & BEB backoff
     ├── csma_ca.js               # CSMA/CA wireless, RTS/CTS, SIFS/DIFS & NAV
     ├── bitmap.js                # Bitmap reservation register & sequential scheduler
-    ├── renderer.js              # High-DPI Canvas 2D animated visualizer
-    └── ui-controller.js         # User input, speed controls, scenario presets & logs
+    └── main.jsx                 # Unified React App & UI with CsmaCd, CsmaCa, and Bitmap components
 ```
 
 ---
